@@ -1,6 +1,8 @@
 <?php
 // admin/ayushman-helpdesk.php - Official Ayushman Help Desk Applications Management
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/../includes/ayushman_payment_schema.php';
+ayushman_ensure_payment_schema($pdo);
 
 $page_title = 'Ayushman Help Desk Applications & Health IDs';
 
@@ -8,27 +10,94 @@ if (empty($_SESSION['admin_csrf_token'])) {
     $_SESSION['admin_csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// Status Update Handler
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_status') {
-    if (!hash_equals($_SESSION['admin_csrf_token'], $_POST['csrf_token'] ?? '')) {
+function ayh_admin_redirect_url(): string
+{
+    $query = [];
+    $searchValue = $_POST['return_search'] ?? '';
+    $statusValue = $_POST['return_status'] ?? '';
+    $pageValue = $_POST['return_page'] ?? '1';
+
+    if (is_string($searchValue) && trim($searchValue) !== '') {
+        $query['search'] = trim($searchValue);
+    }
+    if (is_string($statusValue) && in_array($statusValue, ['submitted', 'verified', 'approved', 'rejected', 'payment_pending'], true)) {
+        $query['status'] = $statusValue;
+    }
+    if (is_string($pageValue) && ctype_digit($pageValue) && (int) $pageValue > 1) {
+        $query['page'] = (int) $pageValue;
+    }
+
+    return BASE_URL . '/admin/ayushman-helpdesk.php' . ($query ? '?' . http_build_query($query) : '');
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $returnUrl = ayh_admin_redirect_url();
+    $csrfToken = $_POST['csrf_token'] ?? '';
+    if (!is_string($csrfToken) || !hash_equals($_SESSION['admin_csrf_token'], $csrfToken)) {
         set_flash('error', 'सुरक्षा टोकन अमान्य है। कृपया पुनः प्रयास करें (Invalid security token — please retry).');
-        header('Location: ' . BASE_URL . '/admin/ayushman-helpdesk.php');
+        header('Location: ' . $returnUrl);
         exit;
     }
 
     $appId = (int) ($_POST['app_id'] ?? 0);
-    $newStatus = trim($_POST['status'] ?? '');
-    $adminNotes = trim($_POST['admin_notes'] ?? '');
+    $action = $_POST['action'] ?? '';
 
-    $allowedStatuses = ['submitted', 'verified', 'approved', 'rejected'];
-    if ($appId > 0 && in_array($newStatus, $allowedStatuses)) {
-        $stmt = $pdo->prepare("UPDATE ayushman_applications SET status = ?, admin_notes = ? WHERE id = ?");
-        $stmt->execute([$newStatus, $adminNotes, $appId]);
-        set_flash('success', "आवेदन स्थिति सफलतापूर्वक अद्यतन की गई (Status updated to {$newStatus}).");
+    if ($appId > 0 && $action === 'update_status') {
+        $newStatus = $_POST['status'] ?? '';
+        $adminNotes = trim(is_string($_POST['admin_notes'] ?? null) ? $_POST['admin_notes'] : '');
+        $allowedStatuses = ['submitted', 'verified', 'approved', 'rejected'];
+        if (is_string($newStatus) && in_array($newStatus, $allowedStatuses, true)) {
+            $stmt = $pdo->prepare("UPDATE ayushman_applications SET status = ?, admin_notes = ? WHERE id = ?");
+            $stmt->execute([$newStatus, $adminNotes, $appId]);
+            set_flash('success', "आवेदन स्थिति सफलतापूर्वक अद्यतन की गई (Status updated to {$newStatus}).");
+        } else {
+            set_flash('error', 'अमान्य स्थिति मान (Invalid status update request).');
+        }
+    } elseif ($appId > 0 && $action === 'delete_application') {
+        try {
+            $fileStmt = $pdo->prepare("SELECT photo_url, abha_card_url, ayushman_card_url, ration_card_url, bocw_card_url, pmjay_letter_url FROM ayushman_applications WHERE id = ?");
+            $fileStmt->execute([$appId]);
+            $applicationFiles = $fileStmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$applicationFiles) {
+                set_flash('error', 'आवेदन नहीं मिला या पहले ही हटाया जा चुका है (Application not found).');
+            } else {
+                $deleteStmt = $pdo->prepare("DELETE FROM ayushman_applications WHERE id = ?");
+                $deleteStmt->execute([$appId]);
+
+                $uploadRoot = realpath(dirname(__DIR__) . '/uploads/ayushman');
+                if ($uploadRoot !== false) {
+                    foreach ($applicationFiles as $storedPath) {
+                        if (!is_string($storedPath) || strpos(str_replace('\\', '/', $storedPath), 'uploads/ayushman/') !== 0) {
+                            continue;
+                        }
+
+                        $absolutePath = realpath(dirname(__DIR__) . '/' . $storedPath);
+                        if ($absolutePath !== false
+                            && strpos($absolutePath, $uploadRoot . DIRECTORY_SEPARATOR) === 0
+                            && is_file($absolutePath)
+                            && !unlink($absolutePath)) {
+                            error_log('Unable to remove Ayushman upload after deleting application #' . $appId);
+                            $cleanupFailed = true;
+                        }
+                    }
+                }
+
+                if (!empty($cleanupFailed)) {
+                    set_flash('error', "आवेदन #{$appId} हटा दिया गया, लेकिन कुछ अपलोड साफ़ नहीं हो सके। (Application deleted; some uploaded files need cleanup.)");
+                } else {
+                    set_flash('success', "आवेदन #{$appId} और उससे जुड़े अपलोड हटाए गए (Application deleted).");
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('Ayushman application deletion failed: ' . $e->getMessage());
+            set_flash('error', 'आवेदन हटाया नहीं जा सका। कृपया पुनः प्रयास करें (Application could not be deleted).');
+        }
     } else {
-        set_flash('error', "अमान्य अनुरोध या स्थिति मान (Invalid status update request).");
+        set_flash('error', 'अमान्य अनुरोध (Invalid request).');
     }
-    header('Location: ' . BASE_URL . '/admin/ayushman-helpdesk.php');
+
+    header('Location: ' . $returnUrl);
     exit;
 }
 
@@ -45,13 +114,13 @@ if ($search !== '') {
     $params = array_merge($params, [$searchParam, $searchParam, $searchParam, $searchParam, $searchParam, $searchParam]);
 }
 
-if ($statusFilter !== '' && in_array($statusFilter, ['submitted', 'verified', 'approved', 'rejected'])) {
+if ($statusFilter !== '' && in_array($statusFilter, ['submitted', 'verified', 'approved', 'rejected', 'payment_pending'], true)) {
     $where .= " AND status = ?";
     $params[] = $statusFilter;
 }
 
 // Pagination
-$perPage = 20;
+$perPage = 10;
 $page = max(1, (int) ($_GET['page'] ?? 1));
 
 $countStmt = $pdo->prepare("SELECT COUNT(*) FROM ayushman_applications{$where}");
@@ -83,6 +152,58 @@ include __DIR__ . '/header.php';
 ?>
 
 <style>
+main.admin-main {
+    max-width: 100%;
+    padding: 14px 18px;
+}
+.ayh-page {
+    max-width: 1700px;
+    margin: 0 auto;
+}
+.ayh-page .row {
+    margin-right: -6px;
+    margin-left: -6px;
+}
+.ayh-page .row > [class*="col-"] {
+    padding-right: 6px;
+    padding-left: 6px;
+}
+.ayh-page .panel {
+    margin-bottom: 12px;
+}
+.ayh-page .stat-widget {
+    min-height: 72px;
+    padding: 12px 14px;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.ayh-page .stat-icon {
+    width: 42px;
+    height: 42px;
+    font-size: 1.15rem;
+}
+.ayh-page .stat-val {
+    font-size: 1.3rem;
+}
+.ayh-page .stat-label {
+    font-size: 0.72rem;
+}
+.ayh-page .ayh-table th,
+.ayh-page .ayh-table td {
+    padding: 9px 10px;
+}
+.ayh-page .ayh-table thead th {
+    white-space: nowrap;
+}
+.ayh-page .ayh-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.ayh-page .ayh-pagination-summary {
+    color: #64748b;
+    font-size: 0.82rem;
+}
 .stat-widget {
     background: #ffffff;
     border: 1px solid #e2e8f0;
@@ -141,6 +262,13 @@ include __DIR__ . '/header.php';
 .ayh-head-actions .btn + .btn {
     margin-left: 8px;
 }
+.ayh-delete-form {
+    display: inline-block;
+    margin-left: 4px;
+}
+.ayh-page .ayh-table .ayh-delete-form .btn {
+    min-width: 30px;
+}
 
 /* ===== Mobile ===== */
 @media (max-width: 991px) {
@@ -159,65 +287,83 @@ include __DIR__ . '/header.php';
 }
 
 @media (max-width: 768px) {
-  /* Keep data in a real table — just scroll horizontally & shrink to fit */
-  .ayh-table { font-size: 0.74rem; white-space: nowrap; }
-  .ayh-table th, .ayh-table td { padding: 6px 8px !important; }
-  .ayh-table td img { width: 28px !important; height: 28px !important; }
-  .ayh-table .badge { font-size: 0.62rem !important; padding: 2px 5px !important; }
-  .ayh-table .doc-thumb-badge { font-size: 0.62rem; padding: 2px 5px; margin: 1px; }
-  .ayh-table .btn-xs { padding: 2px 6px; font-size: 0.68rem; }
-  .ayh-table [style*="max-width: 180px"] { max-width: none; white-space: nowrap; }
-
-  /* Shrink everything else to fit phone width */
-  h3 { font-size: 1.05rem !important; }
+  main.admin-main { padding: 10px; }
+  .ayh-head-row { margin-bottom: 12px !important; }
+  .ayh-head-row h3 { font-size: 1.05rem !important; line-height: 1.35; }
   .ayh-head-row p { font-size: 0.78rem !important; }
-
-  .stat-widget {
-    padding: 12px 14px;
-    gap: 10px;
-    margin-bottom: 12px;
+  .ayh-head-actions { margin-top: 6px; }
+  .ayh-head-actions .btn { padding: 8px 10px !important; font-size: 0.78rem; }
+  .ayh-page .stat-widget { min-height: 62px; padding: 9px; gap: 8px; }
+  .ayh-page .stat-icon { width: 34px; height: 34px; font-size: 0.95rem; }
+  .ayh-page .stat-val { font-size: 1.1rem; }
+  .ayh-page .stat-label { font-size: 0.61rem; letter-spacing: 0; }
+  .ayh-page .panel-heading { padding: 10px 12px !important; }
+  .ayh-page .panel-heading h4 { font-size: 0.86rem !important; line-height: 1.4; }
+  .ayh-page .panel-body { padding: 10px !important; }
+  .ayh-filter-form { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 8px !important; }
+  .ayh-filter-form > div:first-child { grid-column: 1 / -1; min-width: 0 !important; }
+  .ayh-filter-form select.form-control { width: 100%; }
+  .ayh-filter-form .btn { padding: 8px 10px; }
+  .ayh-filter-btn-text { display: inline; }
+  .ayh-page .table-responsive { overflow: visible; border: 0; }
+  .ayh-page .ayh-table,
+  .ayh-page .ayh-table tbody,
+  .ayh-page .ayh-table tr,
+  .ayh-page .ayh-table td { display: block; width: 100%; }
+  .ayh-page .ayh-table { white-space: normal; font-size: 0.8rem; }
+  .ayh-page .ayh-table thead { display: none; }
+  .ayh-page .ayh-table tbody tr {
+    margin: 9px;
+    width: calc(100% - 18px);
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 2px 7px rgba(15, 23, 42, 0.05);
   }
-  .stat-icon {
-    width: 40px;
-    height: 40px;
-    font-size: 1.1rem;
-    border-radius: 8px;
+  .ayh-page .ayh-table tbody tr td {
+    display: grid;
+    grid-template-columns: minmax(78px, 28%) minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    padding: 8px 10px !important;
+    border-top: 1px solid #f1f5f9;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
   }
-  .stat-val { font-size: 1.2rem; }
-  .stat-label { font-size: 0.66rem; }
-
-  .panel-heading h4 { font-size: 0.88rem !important; }
-
-  /* ===== Minimalist filter bar on mobile ===== */
-  .ayh-filter-form {
-    flex-wrap: nowrap;
-    gap: 6px;
+  .ayh-page .ayh-table tbody tr td:first-child { display: none; }
+  .ayh-page .ayh-table tbody tr td[colspan] { display: block !important; }
+  .ayh-page .ayh-table tbody tr td::before {
+    content: attr(data-label);
+    color: #64748b;
+    font-size: 0.7rem;
+    font-weight: 700;
   }
-  .ayh-filter-form > div:first-child { flex: 1 1 auto; min-width: 0; }
-  .ayh-filter-form .input-group input::placeholder { font-size: 0.78rem; }
-  .ayh-filter-form select.form-control {
-    width: 92px;
-    padding: 8px 6px;
-    font-size: 0.72rem;
-    text-overflow: ellipsis;
-  }
-  .ayh-filter-btn-text { display: none; }
-  .ayh-filter-form .btn {
-    padding: 8px 10px;
-    font-size: 0.82rem;
-    flex-shrink: 0;
-  }
+  .ayh-page .ayh-table td img { width: 34px !important; height: 34px !important; }
+  .ayh-page .ayh-table .badge { font-size: 0.65rem !important; padding: 3px 6px !important; }
+  .ayh-page .ayh-table .doc-thumb-badge { font-size: 0.66rem; padding: 3px 6px; margin: 2px 2px 2px 0; }
+  .ayh-page .ayh-table [style*="max-width: 180px"] { max-width: none; }
+  .ayh-page .ayh-table td[data-label="कार्यवाही"] { display: block; }
+  .ayh-page .ayh-table td[data-label="कार्यवाही"]::before { display: block; margin-bottom: 7px; }
+  .ayh-page .ayh-table td[data-label="कार्यवाही"] .btn-group { display: flex; flex-wrap: wrap; }
+  .ayh-page .ayh-table .btn-xs { min-width: 36px; padding: 6px 9px; font-size: 0.78rem; }
+  .ayh-page .ayh-pagination-summary { width: 100%; text-align: center; margin-bottom: 8px; }
+  .ayh-page .ayh-pagination { font-size: 0.78rem; gap: 2px; margin-bottom: 0; }
+  .ayh-page .ayh-pagination .page-link { padding: 6px 9px; }
+  .ayh-page .modal-title { font-size: 0.88rem !important; }
+  .ayh-page .modal-body, .ayh-page .modal-footer { padding: 14px !important; }
+}
 
-  /* Status update modal */
-  .modal-title { font-size: 0.88rem !important; }
-  .modal-body, .modal-footer { padding: 14px !important; }
-
-  /* Pagination */
-  .ayh-pagination { font-size: 0.8rem; gap: 4px; }
-  .ayh-pagination .page-link { padding: 6px 10px; }
+@media (max-width: 400px) {
+  .ayh-page .stat-widget { align-items: flex-start; }
+  .ayh-page .stat-icon { width: 30px; height: 30px; }
+  .ayh-page .stat-label { max-width: 95px; line-height: 1.2; }
+  .ayh-page .ayh-table tbody tr td { grid-template-columns: 72px minmax(0, 1fr); gap: 6px; }
 }
 </style>
 
+<div class="ayh-page">
 <!-- Top Title & Scanner CTA -->
 <div class="row ayh-head-row" style="margin-bottom: 20px; align-items: center;">
   <div class="col-md-7 col-sm-12">
@@ -287,8 +433,8 @@ include __DIR__ . '/header.php';
 </div>
 
 <!-- Search & Filter Card -->
-<div class="panel panel-default" style="border-radius: 10px; margin-bottom: 24px; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
-  <div class="panel-body" style="padding: 16px;">
+<div class="panel panel-default" style="border-radius: 10px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
+  <div class="panel-body" style="padding: 12px;">
     <form method="GET" action="" class="ayh-filter-form" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
       <div style="flex: 1; min-width: 240px;">
         <div class="input-group" style="width: 100%;">
@@ -303,6 +449,7 @@ include __DIR__ . '/header.php';
           <option value="verified" <?php echo ($statusFilter === 'verified') ? 'selected' : ''; ?>>Verified (सत्यापित)</option>
           <option value="approved" <?php echo ($statusFilter === 'approved') ? 'selected' : ''; ?>>Approved (स्वीकृत)</option>
           <option value="rejected" <?php echo ($statusFilter === 'rejected') ? 'selected' : ''; ?>>Rejected (अस्वीकृत)</option>
+          <option value="payment_pending" <?php echo ($statusFilter === 'payment_pending') ? 'selected' : ''; ?>>Payment pending (भुगतान लंबित)</option>
         </select>
       </div>
       <button type="submit" class="btn btn-primary" style="font-weight: 700;">
@@ -318,7 +465,7 @@ include __DIR__ . '/header.php';
 </div>
 
 <!-- Applications Table -->
-<div class="panel panel-default" style="border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); overflow: hidden;">
+<div class="panel panel-default" style="border-radius: 10px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); overflow: hidden;">
   <div class="panel-heading" style="background: #ffffff; border-bottom: 2px solid #e2e8f0; padding: 14px 20px;">
     <h4 style="margin: 0; font-weight: 700; color: #1e293b; font-size: 1.05rem;">
       <i class="fas fa-list" style="color: var(--adm-blue-dark, #0284c7);"></i> सभी आवेदन सूची (कुल <?php echo number_format($totalRecords); ?> रिकॉर्ड, पेज <?php echo $page; ?>/<?php echo $totalPages; ?>)
@@ -351,7 +498,7 @@ include __DIR__ . '/header.php';
         <?php else: ?>
           <?php foreach ($applications as $idx => $row): ?>
             <tr>
-              <td data-label="#"><?php echo $idx + 1; ?></td>
+              <td data-label="#"><?php echo $offset + $idx + 1; ?></td>
               <td data-label="आवेदन क्रमांक">
                 <div style="font-weight: 800; color: #0b3c5d; font-family: monospace;"><?php echo htmlspecialchars($row['application_no']); ?></div>
                 <div style="font-size: 0.74rem; color: #059669; font-family: monospace; font-weight: 700;"><?php echo htmlspecialchars($row['card_id']); ?></div>
@@ -435,6 +582,7 @@ include __DIR__ . '/header.php';
               <td data-label="स्थिति">
                 <?php
                   $statusMap = [
+                    'payment_pending' => ['color' => '#d97706', 'label' => 'Payment pending'],
                     'submitted' => ['color' => '#0284c7', 'label' => 'Submitted'],
                     'verified'  => ['color' => '#10b981', 'label' => 'Verified'],
                     'approved'  => ['color' => '#059669', 'label' => 'Approved'],
@@ -445,6 +593,13 @@ include __DIR__ . '/header.php';
                 <span class="badge" style="background: <?php echo $currSt['color']; ?>; text-transform: uppercase; font-size: 0.72rem;">
                   <?php echo $currSt['label']; ?>
                 </span>
+                <?php if (!empty($row['payment_status'])): ?>
+                  <div style="margin-top: 4px;">
+                    <span class="badge" style="background: <?php echo ($row['payment_status'] === 'paid') ? '#059669' : '#d97706'; ?>; font-size: 0.66rem;">
+                      Payment: <?php echo htmlspecialchars(ucfirst($row['payment_status'])); ?>
+                    </span>
+                  </div>
+                <?php endif; ?>
               </td>
               <td data-label="कार्यवाही" style="text-align: right; white-space: nowrap;">
                 <div class="btn-group">
@@ -461,6 +616,17 @@ include __DIR__ . '/header.php';
                     <i class="fas fa-edit text-primary"></i>
                   </button>
                 </div>
+                <form method="POST" action="" class="ayh-delete-form" onsubmit="return confirm('क्या आप यह आवेदन और इससे जुड़े अपलोड हमेशा के लिए हटाना चाहते हैं? इससे payment refund नहीं होगा। This cannot be undone; refunds are handled separately.');">
+                  <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                  <input type="hidden" name="action" value="delete_application">
+                  <input type="hidden" name="app_id" value="<?php echo (int) $row['id']; ?>">
+                  <input type="hidden" name="return_search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>">
+                  <input type="hidden" name="return_status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+                  <input type="hidden" name="return_page" value="<?php echo $page; ?>">
+                  <button type="submit" class="btn btn-danger btn-xs" title="आवेदन और अपलोड हटाएँ" aria-label="आवेदन हटाएँ">
+                    <i class="fas fa-trash"></i>
+                  </button>
+                </form>
 
                 <!-- Status Update Modal -->
                 <div class="modal fade" id="statusModal<?php echo $row['id']; ?>" tabindex="-1" role="dialog" style="text-align: left;">
@@ -470,6 +636,9 @@ include __DIR__ . '/header.php';
                         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token']); ?>">
                         <input type="hidden" name="action" value="update_status">
                         <input type="hidden" name="app_id" value="<?php echo $row['id']; ?>">
+                        <input type="hidden" name="return_search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>">
+                        <input type="hidden" name="return_status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+                        <input type="hidden" name="return_page" value="<?php echo $page; ?>">
 
                         <div class="modal-header" style="background: var(--adm-blue-dark, #0284c7); color: white;">
                           <h4 class="modal-title" style="font-weight: 700; font-size: 1rem;">
@@ -515,8 +684,12 @@ include __DIR__ . '/header.php';
     </table>
   </div>
 
-  <?php if ($totalPages > 1): ?>
-    <div style="padding: 14px 20px; border-top: 1px solid #e2e8f0; display: flex; justify-content: center;">
+  <?php if ($totalRecords > 0): ?>
+    <div style="padding: 10px 14px; border-top: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;">
+      <div class="ayh-pagination-summary">
+        दिखा रहे हैं <?php echo $totalRecords ? number_format($offset + 1) : 0; ?>–<?php echo number_format(min($offset + $perPage, $totalRecords)); ?> / <?php echo number_format($totalRecords); ?>
+      </div>
+      <?php if ($totalPages > 1): ?>
       <ul class="pagination ayh-pagination" style="margin: 0;">
         <li class="page-item <?php echo ($page <= 1) ? 'disabled' : ''; ?>">
           <a class="page-link" href="<?php echo ($page > 1) ? htmlspecialchars(ayh_page_url($page - 1)) : '#'; ?>">
@@ -548,8 +721,10 @@ include __DIR__ . '/header.php';
           </a>
         </li>
       </ul>
+      <?php endif; ?>
     </div>
   <?php endif; ?>
 </div>
 
+</div>
 <?php include __DIR__ . '/footer.php'; ?>

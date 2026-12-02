@@ -159,6 +159,22 @@ body.gigw-high-contrast button {
     color: #0b3c5d !important;
 }
 
+@media (min-width: 992px) {
+    .navbar {
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+    .navbar .navbar-nav .nav-link {
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+    .nav-link-track {
+        padding: 5px 12px !important;
+        margin-top: 4px;
+        margin-bottom: 4px;
+    }
+}
+
 /* Corporate Dropdown Menus on Desktop */
 @media (min-width: 992px) {
     .navbar .nav-item {
@@ -384,7 +400,7 @@ body.gigw-high-contrast button {
     }
     .navbar .navbar-nav .nav-link {
         margin-right: 0;
-        padding: 12px 14px;
+        padding: 6px 14px;
         color: var(--bs-primary) !important;
         font-size: 0.96rem;
         border-bottom: 1px solid #e8e6f0;
@@ -1546,6 +1562,63 @@ body.gigw-high-contrast button {
    Applies to includes/header.php on every page (top
    accessibility bar, center brand+search bar, main navbar).
    ======================================================== */
+.header-center-body .search-header .form-control {
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+.header-center-body .search-header .search-btn {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+.header-center-body .btn-custom {
+    padding-top: 5px !important;
+    padding-bottom: 5px !important;
+}
+
+@media (min-width: 992px) {
+    header .my-header,
+    .header-center-body .header-center,
+    .site-navbar-sticky-wrap .navbar {
+        min-height: 40px;
+        display: flex;
+        align-items: center;
+    }
+    header .my-header {
+        padding-top: 2px;
+        padding-bottom: 2px;
+    }
+    .header-center-body .header-center {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+    .header-center-body .navbar-brand {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+    .header-center-body .navbar-brand img {
+        height: 80px !important;
+    }
+    .header-center-body .search-header .form-control,
+    .header-center-body .search-header .search-btn,
+    .header-center-body .btn-custom {
+        height: 32px;
+    }
+    .header-center-body .search-header .form-control,
+    .header-center-body .search-header .search-btn {
+        padding-top: 3px;
+        padding-bottom: 3px;
+    }
+    .header-center-body .btn-custom {
+        padding-top: 3px !important;
+        padding-bottom: 3px !important;
+        align-items: center;
+    }
+    .site-navbar-sticky-wrap .navbar {
+        padding-top: 2px;
+        padding-bottom: 2px;
+    }
+}
+
 @media (max-width: 991.98px) {
     /* Top accessibility bar: wrap instead of overflowing */
     .header-body {

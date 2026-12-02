@@ -15,12 +15,23 @@ while (ob_get_level()) {
 
 require_once dirname(__DIR__) . '/config/config.php';
 require_once dirname(__DIR__) . '/config/ayushman_crypto.php';
+require_once dirname(__DIR__) . '/includes/ayushman_payment_schema.php';
+ayushman_ensure_payment_schema($pdo, true);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     echo json_encode([
         'success' => false,
         'message' => 'Invalid request method. Only POST is accepted.'
+    ]);
+    exit;
+}
+
+if (RAZORPAY_KEY_ID === '' || RAZORPAY_KEY_SECRET === '' || !function_exists('curl_init')) {
+    http_response_code(503);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Payment gateway is not configured. Please contact support.'
     ]);
     exit;
 }
@@ -60,14 +71,19 @@ $consent        = !empty($_POST['consent_accepted']);
 if ($fullName === '') {
     $errors[] = "कृपया नागरिक / मरीज का पूरा नाम दर्ज करें (Full Name is required).";
 }
-if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $errors[] = "कृपया एक मान्य ईमेल आईडी दर्ज करें (Valid Email ID is required).";
+if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $errors[] = "कृपया एक मान्य ईमेल आईडी दर्ज करें (Please enter a valid email address).";
 }
-if (!preg_match('/^[2-9][0-9]{11}$/', $rawAadhaar)) {
+if ($rawAadhaar !== '' && !preg_match('/^[2-9][0-9]{11}$/', $rawAadhaar)) {
     $errors[] = "आधार नंबर 12 अंकों का होना चाहिए और 2-9 से शुरू होना चाहिए (Valid 12-digit Aadhaar required).";
 }
 if (!preg_match('/^[6-9][0-9]{9}$/', $mobile)) {
     $errors[] = "मोबाइल नंबर 10 अंकों का होना चाहिए और 6-9 से शुरू होना चाहिए (Valid 10-digit Indian Mobile required).";
+}
+$verifiedMobile = (string) ($_SESSION['ayushman_mobile_verified_phone'] ?? '');
+$verifiedUntil = (int) ($_SESSION['ayushman_mobile_verified_until'] ?? 0);
+if ($verifiedMobile === '' || !hash_equals($verifiedMobile, $mobile) || time() >= $verifiedUntil) {
+    $errors[] = "कृपया पहले OTP द्वारा अपना मोबाइल नंबर सत्यापित करें (Verify your mobile number with OTP first).";
 }
 if (!$consent) {
     $errors[] = "नियम, शर्तें एवं स्व-घोषणा सहमति स्वीकार करना अनिवार्य है (Terms & Consent must be accepted).";
@@ -86,7 +102,9 @@ $aadhaarLast4 = substr($rawAadhaar, -4);
 
 // 4. Duplicate Check: Redirect immediately if mobile already has an application
 try {
-    $checkStmt = $pdo->prepare("SELECT application_no FROM ayushman_applications WHERE mobile = ? ORDER BY id DESC LIMIT 1");
+    $checkStmt = $pdo->prepare("SELECT application_no FROM ayushman_applications
+                                WHERE mobile = ? AND (payment_status IS NULL OR payment_status = 'paid')
+                                ORDER BY id DESC LIMIT 1");
     $checkStmt->execute([$mobile]);
     $existing = $checkStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -98,6 +116,30 @@ try {
             'application_no' => $existingAppNo,
             'message'        => 'इस मोबाइल नंबर पर पहले से एक डिजिटल हेल्थ स्मार्ट आईडी कार्ड बना हुआ है। आपको आपके कार्ड पर रीडायरेक्ट किया जा रहा है...',
             'redirect_url'   => BASE_URL . "/ayushman-card.php?app_no=" . urlencode($existingAppNo) . "&status=existing"
+        ]);
+        exit;
+    }
+
+    $pendingStmt = $pdo->prepare("SELECT application_no, razorpay_order_id, full_name, mobile, email
+                                  FROM ayushman_applications
+                                  WHERE mobile = ? AND payment_status = 'pending'
+                                  ORDER BY id DESC LIMIT 1");
+    $pendingStmt->execute([$mobile]);
+    $pending = $pendingStmt->fetch(PDO::FETCH_ASSOC);
+    if ($pending && !empty($pending['razorpay_order_id'])) {
+        echo json_encode([
+            'success' => true,
+            'application_no' => $pending['application_no'],
+            'message' => 'Your application is awaiting payment. Continue to checkout.',
+            'checkout' => [
+                'key' => RAZORPAY_KEY_ID,
+                'order_id' => $pending['razorpay_order_id'],
+                'amount' => (int) (AYUSHMAN_HELPDESK_FEE * 100),
+                'currency' => 'INR',
+                'name' => $pending['full_name'],
+                'mobile' => $pending['mobile'],
+                'email' => $pending['email'],
+            ],
         ]);
         exit;
     }
@@ -177,18 +219,40 @@ if (!empty($errors)) {
     exit;
 }
 
-// 6. Generate Identifiers & Encrypted QR Token
+// 6. Create the Razorpay order before storing the pending application.
 try {
     $appNo  = ayushman_generate_application_no();
-    $cardId = ayushman_generate_card_id();
+    $gatewayRequest = curl_init('https://api.razorpay.com/v1/orders');
+    curl_setopt_array($gatewayRequest, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_USERPWD => RAZORPAY_KEY_ID . ':' . RAZORPAY_KEY_SECRET,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode([
+            'amount' => (int) (AYUSHMAN_HELPDESK_FEE * 100),
+            'currency' => 'INR',
+            'receipt' => $appNo,
+            'notes' => ['application_no' => $appNo],
+        ]),
+    ]);
+    $gatewayResponse = curl_exec($gatewayRequest);
+    $gatewayStatus = (int) curl_getinfo($gatewayRequest, CURLINFO_HTTP_CODE);
+    $gatewayError = curl_error($gatewayRequest);
+    unset($gatewayRequest);
 
-    $qrData = [
-        'v'             => 1,
-        'app_no'        => $appNo,
-        'card_id'       => $cardId,
-        'aadhaar_last4' => $aadhaarLast4,
-    ];
-    $encryptedQrToken = ayushman_encrypt_payload($qrData);
+    $gatewayOrder = is_string($gatewayResponse) ? json_decode($gatewayResponse, true) : null;
+    if ($gatewayResponse === false || $gatewayStatus < 200 || $gatewayStatus >= 300 || empty($gatewayOrder['id'])) {
+        error_log('Ayushman Razorpay order creation failed: ' . ($gatewayError ?: 'HTTP ' . $gatewayStatus));
+        http_response_code(502);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Payment could not be started. Please try again or contact support.'
+        ]);
+        exit;
+    }
+
     $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 
     // 7. Resilient Schema Insertion (Works seamlessly on both production & updated schemas)
@@ -220,51 +284,48 @@ try {
             (`application_no`, `card_id`, `full_name`, `dob`, `gender`, `mobile`, `email`, `address`, `state`, `district`, `pincode`, 
              `aadhaar_last4`, `aadhaar_verified`, `aadhaar_verified_at`, `abha_number`, `ration_card_no`, `bocw_reg_no`, 
              `pmjay_letter_no`, `photo_url`, `abha_card_url`, `ayushman_card_url`, `ration_card_url`, `bocw_card_url`, 
-             `pmjay_letter_url`, `consent_accepted`, `email_sent`, `encrypted_qr_token`, `status`, `ip_address`) 
+             `pmjay_letter_url`, `consent_accepted`, `email_sent`, `encrypted_qr_token`, `status`, `payment_status`, `razorpay_order_id`, `ip_address`)
             VALUES 
-            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, 'submitted', ?)");
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, '', 'payment_pending', 'pending', ?, ?)");
 
         $stmt->execute([
-            $appNo, $cardId, $fullName, !empty($dob) ? $dob : null, $gender, $mobile, $email,
+            $appNo, 'PENDING-' . strtoupper(bin2hex(random_bytes(12))), $fullName, !empty($dob) ? $dob : null, $gender, $mobile, $email,
             $address, $state, $district, $pincode, $aadhaarLast4, $abhaNumber, $rationCardNo,
             $bocwRegNo, $pmjayLetterNo, $uploadedFiles['photo_url'], $uploadedFiles['abha_card_url'],
             $uploadedFiles['ayushman_card_url'], $uploadedFiles['ration_card_url'], $uploadedFiles['bocw_card_url'],
-            $uploadedFiles['pmjay_letter_url'], $encryptedQrToken, $ipAddress
+            $uploadedFiles['pmjay_letter_url'], $gatewayOrder['id'], $ipAddress
         ]);
     } else {
         $stmt = $pdo->prepare("INSERT INTO `ayushman_applications` 
             (`application_no`, `card_id`, `full_name`, `dob`, `gender`, `mobile`, `email`, `address`, `state`, `district`, `pincode`, 
              `aadhaar_last4`, `aadhaar_verified`, `aadhaar_verified_at`, `abha_number`, `ration_card_no`, `bocw_reg_no`, 
              `pmjay_letter_no`, `photo_url`, `abha_card_url`, `ayushman_card_url`, `ration_card_url`, `bocw_card_url`, 
-             `pmjay_letter_url`, `consent_accepted`, `encrypted_qr_token`, `status`, `ip_address`) 
+             `pmjay_letter_url`, `consent_accepted`, `encrypted_qr_token`, `status`, `payment_status`, `razorpay_order_id`, `ip_address`)
             VALUES 
-            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'submitted', ?)");
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, '', 'payment_pending', 'pending', ?, ?)");
 
         $stmt->execute([
-            $appNo, $cardId, $fullName, !empty($dob) ? $dob : null, $gender, $mobile, $email,
+            $appNo, 'PENDING-' . strtoupper(bin2hex(random_bytes(12))), $fullName, !empty($dob) ? $dob : null, $gender, $mobile, $email,
             $address, $state, $district, $pincode, $aadhaarLast4, $abhaNumber, $rationCardNo,
             $bocwRegNo, $pmjayLetterNo, $uploadedFiles['photo_url'], $uploadedFiles['abha_card_url'],
             $uploadedFiles['ayushman_card_url'], $uploadedFiles['ration_card_url'], $uploadedFiles['bocw_card_url'],
-            $uploadedFiles['pmjay_letter_url'], $encryptedQrToken, $ipAddress
+            $uploadedFiles['pmjay_letter_url'], $gatewayOrder['id'], $ipAddress
         ]);
     }
-
-    // 8. Non-Blocking Background Email Trigger
-    // Form responds in < 50ms without waiting for SMTP connection
-    if (function_exists('exec')) {
-        $cronScript = dirname(__DIR__) . '/cron/send_ayushman_emails.php';
-        $phpBin = is_file('/Applications/XAMPP/xamppfiles/bin/php') ? '/Applications/XAMPP/xamppfiles/bin/php' : 'php';
-        @exec(escapeshellcmd($phpBin) . ' ' . escapeshellarg($cronScript) . ' > /dev/null 2>&1 &');
-    }
-
-    $redirectUrl = BASE_URL . "/ayushman-card.php?app_no=" . urlencode($appNo) . "&status=success";
 
     echo json_encode([
         'success'        => true,
         'application_no' => $appNo,
-        'card_id'        => $cardId,
-        'message'        => 'आवेदन सफलतापूर्वक सबमिट हुआ एवं डिजिटल हेल्थ स्मार्ट आईडी कार्ड जनरेट हो गया है!',
-        'redirect_url'   => $redirectUrl
+        'message'        => 'Application saved. Complete the ₹350 payment to generate your Digital Health Smart ID card.',
+        'checkout'       => [
+            'key' => RAZORPAY_KEY_ID,
+            'order_id' => $gatewayOrder['id'],
+            'amount' => (int) (AYUSHMAN_HELPDESK_FEE * 100),
+            'currency' => 'INR',
+            'name' => $fullName,
+            'mobile' => $mobile,
+            'email' => $email,
+        ]
     ]);
     exit;
 

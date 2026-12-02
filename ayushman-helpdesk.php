@@ -6,6 +6,8 @@
  */
 
 require_once __DIR__ . '/config/config.php';
+require_once __DIR__ . '/includes/ayushman_payment_schema.php';
+ayushman_ensure_payment_schema($pdo);
 
 // Generate CSRF token if missing
 if (empty($_SESSION['csrf_token'])) {
@@ -87,7 +89,7 @@ include __DIR__ . '/includes/header.php';
         <li data-hi="अपना १२ अंकों का आधार नंबर एवं मोबाइल नंबर दर्ज करें।" data-en="Enter your 12-digit Aadhaar number and mobile number.">Enter your 12-digit Aadhaar number and mobile number.</li>
         <li data-hi="अपना व्यक्तिगत विवरण, स्वास्थ्य आईडी एवं पता भरें।" data-en="Fill in your personal details, health IDs and address.">Fill in your personal details, health IDs and address.</li>
         <li data-hi="अपने उपलब्ध दस्तावेजों (आभा, आयुष्मान, राशन, BOCW) की स्पष्ट फोटो अपलोड करें।" data-en="Upload clear photos of your available documents (ABHA, Ayushman, Ration, BOCW).">Upload clear photos of your available documents (ABHA, Ayushman, Ration, BOCW).</li>
-        <li data-hi="सहमति स्वीकार करें और सबमिट करें — आपका एन्क्रिप्टेड स्मार्ट आईडी कार्ड तुरंत तैयार होकर खुलेगा।" data-en="Accept consent and submit — your encrypted Smart ID card is generated instantly within seconds.">Accept consent and submit — your encrypted Smart ID card is generated instantly within seconds.</li>
+        <li data-hi="सहमति स्वीकार करें, आवेदन जमा करें और ₹350 का भुगतान करें — भुगतान सफल होने पर आपका स्मार्ट आईडी कार्ड खुलेगा।" data-en="Accept consent, submit your application and pay ₹350 — your Smart ID card opens after successful payment.">Accept consent, submit your application and pay ₹350 — your Smart ID card opens after successful payment.</li>
       </ol>
     </div>
   </div>
@@ -142,12 +144,13 @@ include __DIR__ . '/includes/header.php';
 
                 <div class="form-group mb-3">
                   <label class="form-label-gov" for="email">
-                    <span data-hi="ईमेल आईडी" data-en="Email ID">Email ID</span> <span class="req">*</span>
+                    <span data-hi="ईमेल आईडी" data-en="Email ID">Email ID</span>
+                    <span class="text-muted" data-hi="(वैकल्पिक)" data-en="(Optional)">(Optional)</span>
                   </label>
                   <input type="email" name="email" id="email" class="form-control form-control-gov"
                          inputmode="email"
-                         placeholder="yourname@gmail.com" required>
-                  <small class="text-muted" data-hi="सबमिशन के बाद आपका डिजिटल स्मार्ट कार्ड इसी ईमेल पर भेजा जाएगा।" data-en="Your Digital Smart Card will be sent to this email after submission.">Your Digital Smart Card will be sent to this email after submission.</small>
+                         placeholder="yourname@gmail.com">
+                  <small class="text-muted" data-hi="ईमेल देने पर आपका डिजिटल स्मार्ट कार्ड इस पर भेजा जाएगा।" data-en="Your Digital Smart Card will be sent to this email if provided.">Your Digital Smart Card will be sent to this email if provided.</small>
                 </div>
               </div>
 
@@ -194,14 +197,15 @@ include __DIR__ . '/includes/header.php';
               <div class="col-md-6 col-sm-12">
                 <div class="form-group mb-3">
                   <label class="form-label-gov" for="aadhaar_input">
-                    <span data-hi="१२ अंकों का आधार नंबर" data-en="12-Digit Aadhaar No">12-Digit Aadhaar No</span> <span class="req">*</span>
+                    <span data-hi="१२ अंकों का आधार नंबर" data-en="12-Digit Aadhaar No">12-Digit Aadhaar No</span>
+                    <span class="text-muted" data-hi="(वैकल्पिक)" data-en="(Optional)">(Optional)</span>
                   </label>
                   <div class="input-group">
                     <span class="input-group-text input-group-addon-gov"><i class="fas fa-id-card"></i></span>
                     <input type="text" name="aadhaar_number" id="aadhaar_input" class="form-control form-control-gov"
-                           placeholder="XXXX XXXX XXXX" maxlength="14" autocomplete="off" required>
+                           placeholder="XXXX XXXX XXXX" maxlength="14" autocomplete="off">
                   </div>
-                  <small class="text-muted" data-hi="वैध 12 अंकों का आधार नंबर दर्ज करें।" data-en="Enter a valid 12-digit Aadhaar number.">Enter a valid 12-digit Aadhaar number.</small>
+                  <small class="text-muted" data-hi="यदि आधार नंबर दें, तो 12 अंकों का वैध नंबर दर्ज करें।" data-en="If provided, enter a valid 12-digit Aadhaar number.">If provided, enter a valid 12-digit Aadhaar number.</small>
                 </div>
               </div>
 
@@ -214,8 +218,16 @@ include __DIR__ . '/includes/header.php';
                     <span class="input-group-text input-group-addon-gov">+91</span>
                     <input type="tel" name="mobile" id="mobile" class="form-control form-control-gov"
                            placeholder="9876543210" maxlength="10" required>
+                    <button type="button" class="btn btn-gov-outline" id="send-mobile-otp">Send OTP</button>
                   </div>
                   <small class="text-muted" data-hi="10 अंकों का वैध मोबाइल नंबर दर्ज करें।" data-en="Enter a valid 10-digit mobile number.">Enter a valid 10-digit mobile number.</small>
+                  <div id="mobile-otp-panel" style="display:none; margin-top:10px;">
+                    <div class="input-group">
+                      <input type="text" id="mobile-otp" class="form-control form-control-gov" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit OTP">
+                      <button type="button" class="btn btn-gov-outline" id="verify-mobile-otp">Verify OTP</button>
+                    </div>
+                  </div>
+                  <small id="mobile-verification-status" class="text-muted" aria-live="polite"></small>
                 </div>
               </div>
             </div>
@@ -374,10 +386,10 @@ include __DIR__ . '/includes/header.php';
         <!-- Submit Button -->
         <div class="text-center" style="margin-top: 24px; margin-bottom: 20px;">
           <button type="submit" id="btn-submit-main" class="btn btn-gov-submit">
-            <i class="fas fa-check-double me-2"></i> <span data-hi="सबमिट करें एवं डिजिटल हेल्थ स्मार्ट आईडी कार्ड जनरेट करें" data-en="Submit &amp; Generate Digital Health Smart ID Card">Submit &amp; Generate Digital Health Smart ID Card</span>
+            <i class="fas fa-lock me-2"></i> <span data-hi="आवेदन जमा करें एवं ₹350 भुगतान करें" data-en="Submit Application &amp; Pay ₹350">Submit Application &amp; Pay ₹350</span>
           </button>
           <div style="font-size: 0.82rem; color: #64748b; margin-top: 10px;">
-            <i class="fas fa-lock" style="color: #10b981;"></i> 256-Bit Military Grade Encrypted • UIDAI Aadhaar Verification • NHA Facilitation
+            <i class="fas fa-shield-alt" style="color: #10b981;"></i> Secure Razorpay checkout • Card generated only after verified payment
           </div>
         </div>
 
@@ -403,7 +415,7 @@ include __DIR__ . '/includes/header.php';
                 <li data-hi="अपना १२ अंकों का आधार नंबर एवं मोबाइल नंबर दर्ज करें।" data-en="Enter your 12-digit Aadhaar number and mobile number.">Enter your 12-digit Aadhaar number and mobile number.</li>
                 <li data-hi="अपना व्यक्तिगत विवरण, स्वास्थ्य आईडी एवं पता भरें।" data-en="Fill in your personal details, health IDs and address.">Fill in your personal details, health IDs and address.</li>
                 <li data-hi="अपने उपलब्ध दस्तावेजों की स्पष्ट फोटो अपलोड करें (अधिकतम 10MB)।" data-en="Upload clear photos of your available documents (max 10MB).">Upload clear photos of your available documents (max 10MB).</li>
-                <li data-hi="सहमति स्वीकार करें और सबमिट करें — कार्ड तुरंत तैयार होकर ईमेल पर भेजा जाएगा।" data-en="Accept the consent and submit — the card is generated instantly and emailed.">Accept the consent and submit — the card is generated instantly and emailed.</li>
+                <li data-hi="सहमति स्वीकार करें, आवेदन जमा करें और ₹350 का भुगतान करें — भुगतान सफल होने पर कार्ड तैयार होगा।" data-en="Accept consent, submit the application and pay ₹350 — your card is generated after successful payment.">Accept consent, submit the application and pay ₹350 — your card is generated after successful payment.</li>
               </ol>
             </div>
           </div>
@@ -442,7 +454,7 @@ include __DIR__ . '/includes/header.php';
     </div>
     <div class="ayushman-submit-status" id="ayushman-submit-status">Uploading your details...</div>
     <div class="ayushman-submit-elapsed" id="ayushman-submit-elapsed">0s</div>
-    <p data-hi="कृपया प्रतीक्षा करें, आपका स्मार्ट कार्ड तैयार हो रहा है। पेज को बंद न करें।" data-en="Please wait, your Smart ID Card is being generated. Do not close this page.">Please wait, your Smart ID Card is being generated. Do not close this page.</p>
+    <p data-hi="आपका आवेदन और दस्तावेज़ सुरक्षित रूप से जमा हो रहे हैं।" data-en="Your application and documents are being submitted securely.">Your application and documents are being submitted securely.</p>
   </div>
 </div>
 

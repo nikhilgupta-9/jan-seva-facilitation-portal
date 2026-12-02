@@ -92,7 +92,7 @@ $activeNav = $activeNav ?? '';
             <div class="header-center d-flex py-1 align-items-center justify-content-between">
                 <div>
                     <a href="<?= BASE_URL ?>/index.php" class="navbar-brand ms-4 ms-lg-0 d-none d-lg-flex align-items-center text-decoration-none py-1">
-                        <img src="<?= BASE_URL ?>/img/logo.png" alt="<?= htmlspecialchars(APP_NAME) ?>" style="height: 60px; width: auto; max-width: 270px; object-fit: contain;">
+                        <img src="<?= BASE_URL ?>/img/logo.png" alt="<?= htmlspecialchars(APP_NAME) ?>" >
                     </a>
                 </div>
                 <div class="center-text"></div>
@@ -111,9 +111,9 @@ $activeNav = $activeNav ?? '';
 
     <!-- Navbar Start -->
     <div class="container-fluid p-0 site-navbar-sticky-wrap">
-        <nav class="navbar navbar-expand-lg navbar-dark px-lg-5">
+        <nav class="navbar navbar-expand-lg navbar-dark px-lg-2">
             <a href="<?= BASE_URL ?>/index.php" class="navbar-brand ms-3 ms-lg-0 d-flex d-lg-none align-items-center text-decoration-none py-1">
-                <div class="d-inline-flex align-items-center bg-white px-2 py-1 rounded shadow-sm">
+                <div class="d-inline-flex align-items-center">
                     <img src="<?= BASE_URL ?>/img/logo.png" alt="<?= htmlspecialchars(APP_NAME) ?>" style="height: 36px; width: auto; max-width: 170px; object-fit: contain; display: block;">
                 </div>
             </a>

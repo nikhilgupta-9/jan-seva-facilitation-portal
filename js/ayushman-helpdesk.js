@@ -95,9 +95,100 @@
         const mobileInput = document.getElementById('mobile');
         if (!mobileInput) return;
 
+        const sendButton = document.getElementById('send-mobile-otp');
+        const verifyButton = document.getElementById('verify-mobile-otp');
+        const otpPanel = document.getElementById('mobile-otp-panel');
+        const otpInput = document.getElementById('mobile-otp');
+        const status = document.getElementById('mobile-verification-status');
+        const csrfToken = document.querySelector('#ayushman-form input[name="csrf_token"]');
+        let verifiedPhone = '';
+
         mobileInput.addEventListener('input', function () {
             this.value = this.value.replace(/\D/g, '').substring(0, 10);
+            if (this.value !== verifiedPhone) {
+                verifiedPhone = '';
+                window.ayushmanVerifiedPhone = '';
+                if (otpPanel) otpPanel.style.display = 'none';
+                if (status) {
+                    status.textContent = '';
+                    status.className = 'text-muted';
+                }
+            }
         });
+
+        if (!sendButton || !verifyButton || !otpPanel || !otpInput || !csrfToken) return;
+
+        sendButton.addEventListener('click', function () {
+            const phone = mobileInput.value;
+            if (!/^[6-9][0-9]{9}$/.test(phone)) {
+                status.textContent = 'Enter a valid 10-digit mobile number first.';
+                status.className = 'text-danger';
+                return;
+            }
+
+            sendButton.disabled = true;
+            sendButton.textContent = 'Sending...';
+            postMobileOtp({ action: 'send', phone: phone, csrf_token: csrfToken.value })
+                .then(function (result) {
+                    otpPanel.style.display = 'block';
+                    otpInput.focus();
+                    status.textContent = result.test_mode && result.demo_otp
+                        ? result.message + ' Test OTP: ' + result.demo_otp
+                        : result.message;
+                    status.className = 'text-success';
+                })
+                .catch(function (error) {
+                    status.textContent = error.message;
+                    status.className = 'text-danger';
+                })
+                .finally(function () {
+                    sendButton.disabled = false;
+                    sendButton.textContent = 'Send OTP';
+                });
+        });
+
+        verifyButton.addEventListener('click', function () {
+            const phone = mobileInput.value;
+            const otp = otpInput.value.replace(/\D/g, '');
+            if (!/^[0-9]{6}$/.test(otp)) {
+                status.textContent = 'Enter the 6-digit OTP.';
+                status.className = 'text-danger';
+                return;
+            }
+
+            verifyButton.disabled = true;
+            postMobileOtp({ action: 'verify', phone: phone, otp: otp, csrf_token: csrfToken.value })
+                .then(function (result) {
+                    verifiedPhone = phone;
+                    window.ayushmanVerifiedPhone = phone;
+                    status.textContent = result.message;
+                    status.className = 'text-success';
+                    otpPanel.style.display = 'none';
+                })
+                .catch(function (error) {
+                    status.textContent = error.message;
+                    status.className = 'text-danger';
+                })
+                .finally(function () {
+                    verifyButton.disabled = false;
+                });
+        });
+
+        function postMobileOtp(data) {
+            const url = new URL('ayushman_mobile_otp.php', document.querySelector('#ayushman-form').action.replace('submit_ayushman.php', ''));
+            return fetch(url.toString(), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                body: new URLSearchParams(data).toString(),
+            }).then(function (response) {
+                return response.json().then(function (result) {
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.message || 'OTP request failed.');
+                    }
+                    return result;
+                });
+            });
+        }
     }
 
     // 6. Live Photo Preview
@@ -194,11 +285,17 @@
         const statusText = document.getElementById('ayushman-submit-status');
         const elapsedText = document.getElementById('ayushman-submit-elapsed');
         const alertBox = document.getElementById('ayush-alert-container');
+        let pendingPayment = null;
 
         if (!form) return;
 
         form.addEventListener('submit', function (e) {
             e.preventDefault();
+
+            if (pendingPayment) {
+                openPaymentCheckout(pendingPayment);
+                return;
+            }
 
             // Client-Side Validation
             const fullName = (document.getElementById('full_name') ? document.getElementById('full_name').value.trim() : '');
@@ -211,14 +308,17 @@
             if (!fullName) {
                 validationErrors.push('कृपया मरीज / नागरिक का पूरा नाम दर्ज करें (Full Name is required).');
             }
-            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                validationErrors.push('कृपया एक मान्य ईमेल आईडी दर्ज करें (Valid Email ID is required).');
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                validationErrors.push('कृपया एक मान्य ईमेल आईडी दर्ज करें (Please enter a valid email address).');
             }
-            if (!/^[2-9][0-9]{11}$/.test(rawAadhaar)) {
+            if (rawAadhaar && !/^[2-9][0-9]{11}$/.test(rawAadhaar)) {
                 validationErrors.push('आधार नंबर 12 अंकों का होना चाहिए और 2-9 से शुरू होना चाहिए (Valid 12-digit Aadhaar required).');
             }
             if (!/^[6-9][0-9]{9}$/.test(mobile)) {
                 validationErrors.push('मोबाइल नंबर 10 अंकों का होना चाहिए और 6-9 से शुरू होना चाहिए (Valid 10-digit Mobile required).');
+            }
+            if (window.ayushmanVerifiedPhone !== mobile) {
+                validationErrors.push('कृपया पहले OTP द्वारा अपना मोबाइल नंबर सत्यापित करें (Verify your mobile number with OTP first).');
             }
             if (!consent) {
                 validationErrors.push('नियम, शर्तें एवं स्व-घोषणा सहमति स्वीकार करना अनिवार्य है (Terms & Consent must be accepted).');
@@ -238,7 +338,7 @@
             // Lock submit button & show smooth progress overlay
             if (submitBtn) {
                 submitBtn.disabled = true;
-                submitBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin me-2"></i> Submitting & Generating...';
+                submitBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin me-2"></i> Saving application...';
             }
 
             const isHi = (document.documentElement.getAttribute('lang') === 'hi');
@@ -287,23 +387,42 @@
                 }
 
                 if (xhr.status >= 200 && xhr.status < 300 && res && res.success) {
-                    if (progressBar) progressBar.style.width = '100%';
-                    if (statusText) {
-                        statusText.innerText = isHi ? 'सफल! स्मार्ट आईडी कार्ड खोला जा रहा है...' : 'Success! Opening your Smart ID Card...';
+                    if (res.is_existing && res.redirect_url) {
+                        window.location.href = res.redirect_url;
+                        return;
                     }
 
-                    // Seamless instant redirect
-                    setTimeout(function () {
-                        window.location.href = res.redirect_url;
-                    }, 350);
+                    if (!res.checkout || !res.application_no) {
+                        if (overlay) overlay.style.display = 'none';
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Submit Application &amp; Pay ₹350';
+                        }
+                        displayFormErrors(['Payment details could not be loaded. Please try again.']);
+                        return;
+                    }
+
+                    pendingPayment = {
+                        applicationNo: res.application_no,
+                        checkout: res.checkout,
+                    };
+                    if (progressBar) progressBar.style.width = '100%';
+                    if (statusText) {
+                        statusText.innerText = isHi ? 'अब ₹350 भुगतान पूरा करें...' : 'Continue to secure ₹350 payment...';
+                    }
+                    if (overlay) overlay.style.display = 'none';
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Pay ₹350 &amp; Generate Card';
+                    }
+                    openPaymentCheckout(pendingPayment);
 
                 } else {
                     // Handle failure or validation errors smoothly without reload
                     if (overlay) overlay.style.display = 'none';
                     if (submitBtn) {
                         submitBtn.disabled = false;
-                        submitBtn.innerHTML = '<i class="fas fa-check-double me-2"></i> <span data-hi="सबमिट करें एवं डिजिटल हेल्थ स्मार्ट आईडी कार्ड जनरेट करें" data-en="Submit &amp; Generate Digital Health Smart ID Card">' +
-                            (isHi ? 'सबमिट करें एवं डिजिटल हेल्थ स्मार्ट आईडी कार्ड जनरेट करें' : 'Submit & Generate Digital Health Smart ID Card') + '</span>';
+                        submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Submit Application &amp; Pay ₹350';
                     }
 
                     const errorList = (res && res.errors) ? res.errors : [(res && res.message ? res.message : 'सबमिशन विफल रहा। कृपया नेटवर्क जांचें और पुनः प्रयास करें।')];
@@ -316,13 +435,85 @@
                 if (overlay) overlay.style.display = 'none';
                 if (submitBtn) {
                     submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="fas fa-check-double me-2"></i> Submit & Generate Card';
+                    submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Submit Application &amp; Pay ₹350';
                 }
                 displayFormErrors(['नेटवर्क त्रुटि: सर्वर से संपर्क नहीं हो सका। कृपया अपना इंटरनेट कनेक्शन जांचें। (Network connection failed)']);
             };
 
             xhr.send(formData);
         });
+
+        function openPaymentCheckout(payment) {
+            if (typeof window.Razorpay !== 'function') {
+                displayFormErrors(['Secure payment checkout is unavailable. Please refresh the page and try again.']);
+                return;
+            }
+
+            let verificationStarted = false;
+            const options = {
+                key: payment.checkout.key,
+                amount: payment.checkout.amount,
+                currency: payment.checkout.currency,
+                name: 'Ayushman Help Desk',
+                description: 'Digital Health Smart ID facilitation fee',
+                order_id: payment.checkout.order_id,
+                prefill: {
+                    name: payment.checkout.name,
+                    email: payment.checkout.email,
+                    contact: payment.checkout.mobile,
+                },
+                handler: function (response) {
+                    verificationStarted = true;
+                    const csrf = form.querySelector('input[name="csrf_token"]').value;
+                    const body = new URLSearchParams({
+                        application_no: payment.applicationNo,
+                        razorpay_order_id: response.razorpay_order_id,
+                        razorpay_payment_id: response.razorpay_payment_id,
+                        razorpay_signature: response.razorpay_signature,
+                        csrf_token: csrf,
+                    });
+
+                    const verifyUrl = new URL(
+                        'verify_ayushman_payment.php',
+                        form.getAttribute('action') || window.location.href
+                    ).toString();
+                    fetch(verifyUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                        body: body.toString(),
+                    })
+                        .then(function (verifyResponse) {
+                            return verifyResponse.json().then(function (result) {
+                                if (!verifyResponse.ok || !result.success) {
+                                    throw new Error(result.message || 'Payment verification failed.');
+                                }
+                                window.location.href = result.redirect_url;
+                            });
+                        })
+                        .catch(function (error) {
+                            displayFormErrors([error.message || 'Payment verification failed. Please retry.']);
+                        });
+                },
+                modal: {
+                    ondismiss: function () {
+                        if (!verificationStarted) {
+                            displayFormErrors(['Payment was not completed. Click “Pay ₹350 & Generate Card” to retry.']);
+                        }
+                    },
+                },
+                theme: { color: '#0b3c5d' },
+            };
+
+            try {
+                const checkout = new window.Razorpay(options);
+                checkout.on('payment.failed', function () {
+                    displayFormErrors(['Payment failed. Please retry the ₹350 payment.']);
+                });
+                checkout.open();
+            } catch (error) {
+                displayFormErrors([error.message || 'Could not open secure payment checkout.']);
+            }
+        }
 
         function displayFormErrors(errors) {
             if (!alertBox) {

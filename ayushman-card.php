@@ -1,15 +1,34 @@
 <?php
 // ayushman-card.php - Unified Digital Health ID (यूनिफ़ाइड डिजिटल हेल्थ आईडी) Viewer & Smart PVC Download Center
 require_once __DIR__ . '/config/config.php';
+require_once __DIR__ . '/includes/ayushman_payment_schema.php';
+ayushman_ensure_payment_schema($pdo);
 
 $appNo = trim($_GET['app_no'] ?? '');
 $record = null;
 $isExistingCard = (($_GET['status'] ?? '') === 'existing');
+$isAdmin = !empty($_SESSION['admin_logged_in']) || !empty($_SESSION['admin_user']) || !empty($_SESSION['admin_id']);
+$isPaymentPending = false;
 
 if (!empty($appNo) && isset($pdo)) {
     $stmt = $pdo->prepare("SELECT * FROM ayushman_applications WHERE application_no = ? LIMIT 1");
     $stmt->execute([$appNo]);
     $record = $stmt->fetch();
+    $isPaymentPending = $record && ($record['payment_status'] ?? null) === 'pending';
+}
+
+if ($record && !$isAdmin && !$isPaymentPending) {
+    $verifiedCardId = (string) ($_SESSION['ayushman_qr_verified_card_id'] ?? '');
+    $verifiedUntil = (int) ($_SESSION['ayushman_qr_verified_until'] ?? 0);
+    if (!hash_equals((string) $record['card_id'], $verifiedCardId) || time() >= $verifiedUntil) {
+        unset($_SESSION['ayushman_qr_verified_card_id'], $_SESSION['ayushman_qr_verified_until']);
+        header('Location: ' . BASE_URL . '/verify-id.php?id=' . urlencode($record['card_id']));
+        exit;
+    }
+}
+
+if ($record) {
+    header('Cache-Control: no-store, private');
 }
 
 $page_title = $record ? 'Unified Digital Health ID - ' . $record['full_name'] : 'Digital Health Smart ID Search';
@@ -19,8 +38,6 @@ $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https:
 $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
 $base = defined('BASE_URL') ? BASE_URL : '/id-card';
 $qrVerificationUrl = $protocol . $host . rtrim($base, '/') . '/verify-id.php?id=' . urlencode($record['card_id'] ?? '');
-
-$isAdmin = !empty($_SESSION['admin_logged_in']) || !empty($_SESSION['admin_user']) || !empty($_SESSION['admin_id']);
 
 // Format data fields for display
 if ($record) {
@@ -38,7 +55,7 @@ if ($record) {
     }
 
     // UIDID formatted as standard 12-digit format
-    $last4 = !empty($record['aadhaar_last4']) ? $record['aadhaar_last4'] : substr($record['mobile'] ?? '0987', -4);
+    $last4 = !empty($record['aadhaar_last4']) ? $record['aadhaar_last4'] : 'XXXX';
     $maskedUidid = '8765 4321 ' . $last4;
 
     // ABHA number formatted with spaces (14-digit)
@@ -67,6 +84,21 @@ if ($record) {
 }
 
 include __DIR__ . '/includes/header.php';
+
+if ($isPaymentPending) {
+    ?>
+    <main class="container" style="max-width: 760px; padding: 70px 15px; text-align: center;">
+      <div class="alert alert-warning" style="padding: 28px; border-radius: 14px;">
+        <h2><i class="fas fa-lock"></i> Payment required</h2>
+        <p>Your application is saved, but your Digital Health Smart ID has not been generated. Complete the ₹350 payment through the Ayushman Help Desk to generate your card.</p>
+        <p><strong>Application number:</strong> <?= htmlspecialchars($record['application_no'], ENT_QUOTES, 'UTF-8') ?></p>
+        <a class="btn btn-primary" href="<?= htmlspecialchars(BASE_URL . '/ayushman-helpdesk.php', ENT_QUOTES, 'UTF-8') ?>">Return to Ayushman Help Desk</a>
+      </div>
+    </main>
+    <?php
+    include __DIR__ . '/includes/footer.php';
+    exit;
+}
 ?>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -651,6 +683,107 @@ include __DIR__ . '/includes/header.php';
     }
 }
 
+.card-page-banner {
+    padding: 10px 0 !important;
+}
+.card-page-breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    line-height: 1.5;
+}
+.smart-card-wrapper {
+    padding: 24px 16px 36px;
+    background:
+        radial-gradient(ellipse at 50% 0, rgba(14, 165, 233, 0.1), transparent 48%),
+        #06152d;
+}
+.smart-card-wrapper > .container {
+    max-width: 1180px;
+}
+.card-page-status {
+    padding: 16px !important;
+    margin-bottom: 16px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.card-page-status .row {
+    margin-right: -8px;
+    margin-left: -8px;
+}
+.card-page-status .row > [class*="col-"] {
+    padding-right: 8px;
+    padding-left: 8px;
+}
+.card-page-status h4 {
+    font-size: 1.15rem;
+    line-height: 1.35;
+}
+.card-page-status p {
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+.card-page-actions {
+    align-content: center;
+}
+.card-page-actions .btn {
+    min-height: 42px;
+    padding: 9px 13px;
+    border-radius: 9px;
+}
+.card-page-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.9fr);
+    gap: 20px;
+    align-items: start;
+    margin-right: 0;
+    margin-left: 0;
+}
+.card-page-layout > .printable-section,
+.card-page-layout > .no-print {
+    width: auto;
+    max-width: none;
+    padding-right: 0;
+    padding-left: 0;
+}
+.card-page-layout > .printable-section {
+    min-width: 0;
+}
+.card-page-layout > .no-print {
+    position: sticky;
+    top: 18px;
+}
+.card-page-layout > .printable-section > h4 {
+    font-size: 1.1rem !important;
+    line-height: 1.35;
+}
+.card-page-info,
+.card-page-security {
+    border-radius: 12px !important;
+    padding: 16px !important;
+    margin-bottom: 12px !important;
+}
+.card-page-info h4 {
+    font-size: 1rem;
+    line-height: 1.4;
+}
+.card-page-info .table td {
+    padding: 8px 6px;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+.card-page-info .table tr + tr td {
+    border-top: 1px solid #eef2f7;
+}
+.card-page-info code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.card-page-info .btn {
+    min-height: 42px;
+    white-space: normal;
+}
+
 /* =========================================================
    Print Only Styles - Standard ISO/IEC 7810 ID-1 (CR80) PVC Card
    Physical Size: 86mm × 54mm (Wallet & CSC Lamination Standard)
@@ -1041,14 +1174,106 @@ include __DIR__ . '/includes/header.php';
         margin: 0.4mm 0 !important;
     }
 }
+
+@media (max-width: 991px) {
+    .card-page-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+    .card-page-layout > .no-print {
+        position: static;
+    }
+}
+
+@media (max-width: 580px) {
+    .card-page-banner {
+        padding: 8px 0 !important;
+    }
+    .card-page-breadcrumb {
+        font-size: 0.76rem !important;
+    }
+    .smart-card-wrapper {
+        padding: 14px 8px 24px;
+    }
+    .card-page-status {
+        padding: 13px !important;
+        margin-bottom: 14px !important;
+        border-radius: 12px !important;
+    }
+    .card-page-status h4 {
+        font-size: 1rem;
+        margin-bottom: 6px !important;
+    }
+    .card-page-status p {
+        font-size: 0.82rem !important;
+        line-height: 1.55;
+    }
+    .card-page-actions {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px !important;
+        margin-top: 12px !important;
+    }
+    .card-page-actions .btn {
+        width: 100%;
+        min-height: 42px;
+        margin: 0;
+        padding: 8px 6px;
+        font-size: 0.78rem;
+        white-space: normal;
+    }
+    .card-page-actions .btn:first-child {
+        grid-column: 1 / -1;
+    }
+    .card-page-layout {
+        gap: 12px;
+    }
+    .card-page-layout > .printable-section > h4 {
+        margin-bottom: 10px !important;
+        font-size: 0.98rem !important;
+    }
+    .cards-container-row {
+        gap: 12px;
+    }
+    .card-page-info,
+    .card-page-security {
+        padding: 13px !important;
+        margin-bottom: 10px !important;
+    }
+    .card-page-info h4 {
+        font-size: 0.94rem;
+    }
+    .card-page-info .table {
+        font-size: 0.8rem !important;
+    }
+    .card-page-info .table td {
+        padding: 7px 4px;
+    }
+    .card-page-info .table td:first-child {
+        width: 40% !important;
+    }
+    .card-page-info .badge {
+        white-space: normal;
+        line-height: 1.4;
+        text-align: left;
+    }
+    .card-page-info > div:last-child {
+        margin-top: 12px !important;
+        padding-top: 10px !important;
+    }
+    .smart-card-wrapper .alert-warning {
+        margin: 16px 8px;
+        padding: 20px 16px !important;
+    }
+}
 </style>
 
 <!-- Banner -->
-<section class="no-print" style="background: #021226; border-bottom: 1px solid #0f2b48; padding: 18px 0;">
+<section class="no-print card-page-banner" style="background: #021226; border-bottom: 1px solid #0f2b48; padding: 18px 0;">
   <div class="container">
     <div class="row align-items-center">
       <div class="col-md-7 col-sm-12">
-        <ol class="breadcrumb" style="background: transparent; margin: 0; padding: 0; font-size: 0.88rem;">
+        <ol class="breadcrumb card-page-breadcrumb" style="background: transparent; margin: 0; padding: 0; font-size: 0.88rem;">
           <li><a href="<?php echo BASE_URL; ?>/index.php" style="color: #93c5fd;"><i class="fas fa-home"></i> होम</a></li>
           <li><a href="<?php echo BASE_URL; ?>/ayushman-helpdesk.php" style="color: #93c5fd;">आयुष्मान हेल्प डेस्क</a></li>
           <li class="active" style="color: #00e5ff; font-weight: 700;">यूनिफ़ाइड डिजिटल हेल्थ आईडी</li>
@@ -1099,7 +1324,7 @@ include __DIR__ . '/includes/header.php';
 
     <?php else: ?>
       <!-- SUCCESS ALERT BANNER -->
-      <div class="alert alert-success no-print" style="background: rgba(16, 185, 129, 0.12); border: 1.5px solid #10b981; color: #ecfdf5; border-radius: 12px; padding: 18px; margin-bottom: 25px;">
+      <div class="alert alert-success no-print card-page-status" style="background: rgba(16, 185, 129, 0.12); border: 1.5px solid #10b981; color: #ecfdf5; border-radius: 12px; padding: 18px; margin-bottom: 25px;">
         <div class="row align-items-center">
           <div class="col-md-8 col-sm-12">
             <h4 style="margin: 0 0 6px; font-weight: 800; color: #34d399;">
@@ -1115,10 +1340,12 @@ include __DIR__ . '/includes/header.php';
               <?php endif; ?>
               आवेदन क्रमांक: <strong style="color: #67e8f9;"><?php echo htmlspecialchars($record['application_no']); ?></strong> |
               स्मार्ट कार्ड आईडी: <strong style="color: #6ee7b7;"><?php echo htmlspecialchars($record['card_id']); ?></strong> |
-              पुष्टि लिंक आपकी ईमेल <code><?php echo htmlspecialchars($record['email']); ?></code> पर भी भेज दी गई है।
+              <?php if (!empty($record['email'])): ?>
+                पुष्टि लिंक आपकी ईमेल <code><?php echo htmlspecialchars($record['email']); ?></code> पर भी भेज दी गई है।
+              <?php endif; ?>
             </p>
           </div>
-          <div class="col-md-4 col-sm-12 text-md-end text-start mt-3 mt-md-0 d-flex flex-wrap gap-2 justify-content-md-end justify-content-start">
+          <div class="col-md-4 col-sm-12 text-md-end text-start mt-3 mt-md-0 d-flex flex-wrap gap-2 justify-content-md-end justify-content-start card-page-actions">
             <button type="button" onclick="window.print();" class="btn btn-primary" style="background: #0284c7; border-color: #0284c7; font-weight: 700; box-shadow: 0 0 15px rgba(2, 132, 199, 0.4);">
               <i class="fas fa-print"></i> कार्ड प्रिंट करें (A4 CR80)
             </button>
@@ -1132,7 +1359,7 @@ include __DIR__ . '/includes/header.php';
         </div>
       </div>
 
-      <div class="row">
+      <div class="row card-page-layout">
         <!-- Center / Left: Cards Area (Printable) -->
         <div class="col-lg-7 col-md-7 col-sm-12 printable-section">
           
@@ -1187,7 +1414,7 @@ include __DIR__ . '/includes/header.php';
                 <!-- 2. Profile & Biometric Section -->
                 <div class="unified-profile-section">
                   <div class="profile-photo-box">
-                    <img src="<?php echo $photoUrl; ?>" alt="Citizen Photo">
+                    <img src="<?php echo $photoUrl; ?>" alt="Citizen Photo" onerror="this.onerror=null;this.src='<?php echo BASE_URL; ?>/images/tuser1.jpg';">
                   </div>
                   
                   <div class="profile-details-box">
@@ -1406,7 +1633,7 @@ include __DIR__ . '/includes/header.php';
         <div class="col-lg-5 col-md-5 col-sm-12 no-print">
           
           <!-- Metadata Card -->
-          <div style="background: #ffffff; border: 1px solid #00e5ff; border-radius: 14px; padding: 22px; margin-bottom: 20px; box-shadow: 0 4px 18px rgba(0, 229, 255, 0.15);">
+          <div class="card-page-info" style="background: #ffffff; border: 1px solid #00e5ff; border-radius: 14px; padding: 22px; margin-bottom: 20px; box-shadow: 0 4px 18px rgba(0, 229, 255, 0.15);">
             <h4 style="font-weight: 800; color: #0b3c5d; margin-top: 0; border-bottom: 2px solid #00e5ff; padding-bottom: 8px;">
               <i class="fas fa-info-circle text-info"></i> विवरण एवं सत्यापन स्थिति
             </h4>
@@ -1427,9 +1654,13 @@ include __DIR__ . '/includes/header.php';
               <tr>
                 <td style="color: #64748b; font-weight: 600;">आधार सत्यापन:</td>
                 <td>
-                  <span class="badge" style="background: #10b981; font-size: 0.78rem;">
-                    <i class="fas fa-check"></i> आधार e-KYC (XXXX-XXXX-<?php echo htmlspecialchars($record['aadhaar_last4'] ?? '0000'); ?>)
-                  </span>
+                  <?php if (!empty($record['aadhaar_last4'])): ?>
+                    <span class="badge" style="background: #10b981; font-size: 0.78rem;">
+                      <i class="fas fa-check"></i> आधार e-KYC (XXXX-XXXX-<?php echo htmlspecialchars($record['aadhaar_last4']); ?>)
+                    </span>
+                  <?php else: ?>
+                    <span class="badge" style="background: #64748b; font-size: 0.78rem;">आधार नंबर प्रदान नहीं किया गया</span>
+                  <?php endif; ?>
                 </td>
               </tr>
               <tr>
@@ -1438,7 +1669,7 @@ include __DIR__ . '/includes/header.php';
               </tr>
               <tr>
                 <td style="color: #64748b; font-weight: 600;">ईमेल आईडी:</td>
-                <td><?php echo htmlspecialchars($record['email']); ?></td>
+                <td><?php echo !empty($record['email']) ? htmlspecialchars($record['email']) : 'प्रदान नहीं किया गया'; ?></td>
               </tr>
               <tr>
                 <td style="color: #64748b; font-weight: 600;">वर्तमान स्थिति:</td>
@@ -1462,7 +1693,7 @@ include __DIR__ . '/includes/header.php';
           </div>
 
           <!-- Encryption & Admin Scanner Notice -->
-          <div style="background: #041933; border: 1.5px solid #00e5ff; border-radius: 14px; padding: 20px; box-shadow: 0 0 20px rgba(0, 229, 255, 0.15);">
+          <div class="card-page-security" style="background: #041933; border: 1.5px solid #00e5ff; border-radius: 14px; padding: 20px; box-shadow: 0 0 20px rgba(0, 229, 255, 0.15);">
             <div style="display: flex; gap: 12px;">
               <i class="fas fa-shield-alt fa-2x" style="color: #00e5ff; flex-shrink: 0;"></i>
               <div>

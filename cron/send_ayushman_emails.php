@@ -25,6 +25,9 @@ if (!$isCli) {
     }
 }
 
+require_once dirname(__DIR__) . '/includes/ayushman_payment_schema.php';
+ayushman_ensure_payment_schema($pdo, !$isCli);
+
 // Ensure single instance execution using a file lock
 $lockFile = '/tmp/ayushman_email_cron.lock';
 $lockFp = @fopen($lockFile, 'c');
@@ -51,6 +54,8 @@ try {
     // Pick up to 15 pending emails (attempts < 5)
     $stmt = $pdo->prepare("SELECT * FROM ayushman_applications 
                            WHERE email_sent = 0 
+                             AND (payment_status IS NULL OR payment_status = 'paid')
+                             AND email IS NOT NULL AND email <> ''
                              AND (email_attempts IS NULL OR email_attempts < 5) 
                            ORDER BY id ASC LIMIT 15");
     $stmt->execute();
