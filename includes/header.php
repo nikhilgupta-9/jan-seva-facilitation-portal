@@ -22,12 +22,12 @@ $activeNav = $activeNav ?? '';
     <link rel="canonical" href="<?= htmlspecialchars($canonicalUrl) ?>">
     <?php endif; ?>
 
-    <!-- Favicon (with solid white background) -->
-    <link rel="icon" type="image/svg+xml" href="<?= BASE_URL ?>/img/favicon.svg">
-    <link rel="icon" type="image/png" sizes="32x32" href="<?= BASE_URL ?>/img/favicon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="<?= BASE_URL ?>/img/favicon-16x16.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="<?= BASE_URL ?>/img/apple-touch-icon.png">
-    <link rel="shortcut icon" href="<?= BASE_URL ?>/img/favicon.ico">
+    <!-- Jan Seva Portal logo favicon -->
+    <link rel="icon" type="image/png" sizes="192x192" href="<?= BASE_URL ?>/img/favicon-192x192.png?v=2">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?= BASE_URL ?>/img/favicon-32x32.png?v=2">
+    <link rel="icon" type="image/png" sizes="16x16" href="<?= BASE_URL ?>/img/favicon-16x16.png?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= BASE_URL ?>/img/apple-touch-icon.png?v=2">
+    <link rel="shortcut icon" type="image/x-icon" href="<?= BASE_URL ?>/img/favicon.ico?v=2">
 
     <!-- Google Web Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

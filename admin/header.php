@@ -46,12 +46,12 @@ $admin_nav_items = [
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title><?php echo isset($page_title) ? $page_title . ' | Admin Console' : 'Admin Console | ' . APP_NAME; ?></title>
 
-<!-- Favicon (with solid white background) -->
-<link rel="icon" type="image/svg+xml" href="<?php echo BASE_URL; ?>/img/favicon.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="<?php echo BASE_URL; ?>/img/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="<?php echo BASE_URL; ?>/img/favicon-16x16.png">
-<link rel="apple-touch-icon" sizes="180x180" href="<?php echo BASE_URL; ?>/img/apple-touch-icon.png">
-<link rel="shortcut icon" href="<?php echo BASE_URL; ?>/img/favicon.ico">
+<!-- Jan Seva Portal logo favicon -->
+<link rel="icon" type="image/png" sizes="192x192" href="<?php echo BASE_URL; ?>/img/favicon-192x192.png?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="<?php echo BASE_URL; ?>/img/favicon-32x32.png?v=2">
+<link rel="icon" type="image/png" sizes="16x16" href="<?php echo BASE_URL; ?>/img/favicon-16x16.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="<?php echo BASE_URL; ?>/img/apple-touch-icon.png?v=2">
+<link rel="shortcut icon" type="image/x-icon" href="<?php echo BASE_URL; ?>/img/favicon.ico?v=2">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link href="<?php echo BASE_URL; ?>/css/bootstrap.min.css" rel="stylesheet">
 <!-- Font Awesome loaded non-blocking (loadCSS pattern) so first paint & camera init on the scanner page don't wait on this CDN request -->
