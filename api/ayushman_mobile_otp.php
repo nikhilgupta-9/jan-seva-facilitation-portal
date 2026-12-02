@@ -71,8 +71,19 @@ if ($action === 'send') {
         unset($request);
 
         $gatewayData = is_string($gatewayResponse) ? json_decode($gatewayResponse, true) : null;
-        if ($gatewayResponse === false || $gatewayStatus < 200 || $gatewayStatus >= 300         || !filter_var($gatewayData['return'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-            error_log('Ayushman mobile OTP delivery failed: ' . ($gatewayError ?: 'HTTP ' . $gatewayStatus));
+        $gatewayAccepted = filter_var($gatewayData['return'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if ($gatewayResponse === false || $gatewayStatus < 200 || $gatewayStatus >= 300 || !$gatewayAccepted) {
+            $providerMessage = $gatewayData['message'] ?? $gatewayData['msg'] ?? '';
+            if (!is_string($providerMessage)) {
+                $providerMessage = '';
+            }
+            $providerMessage = substr(preg_replace('/[\x00-\x1F\x7F]/', ' ', $providerMessage), 0, 200);
+            error_log('Ayushman mobile OTP delivery failed: ' . json_encode([
+                'http_status' => $gatewayStatus,
+                'curl_error' => $gatewayError,
+                'provider_accepted' => $gatewayAccepted,
+                'provider_message' => $providerMessage,
+            ], JSON_UNESCAPED_SLASHES));
             ayushman_otp_response(502, ['success' => false, 'message' => 'Could not send OTP. Check the number and try again.']);
         }
     }
