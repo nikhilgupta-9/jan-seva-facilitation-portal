@@ -4,6 +4,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, private');
 
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../utils/mailer.php';
 
 function ayushman_qr_otp_response(int $status, array $body): void
 {
@@ -68,6 +69,39 @@ function ayushman_qr_send_sms_otp(string $recipient, string $otp): bool
     return true;
 }
 
+function ayushman_qr_send_email_otp(string $recipient, string $otp): bool
+{
+    $appName = defined('APP_NAME') ? APP_NAME : 'Jan Seva Portal';
+    $subject = $appName . ' - Your card verification code';
+    $body = "Your one-time verification code is: {$otp}\n\n"
+        . "This code expires in 5 minutes. Do not share it with anyone.\n"
+        . "If you did not request this code, you can ignore this email.";
+
+    if (env('SMTP_HOST')) {
+        try {
+            return smtp_send_mail($recipient, $subject, $body);
+        } catch (Throwable $error) {
+            error_log('Ayushman QR OTP email delivery failed: ' . $error->getMessage());
+        }
+    }
+
+    $fromEmail = defined('SUPPORT_EMAIL') ? SUPPORT_EMAIL : 'no-reply@localhost';
+    $headers = "From: {$appName} <{$fromEmail}>\r\n"
+        . "Content-Type: text/plain; charset=UTF-8\r\n";
+
+    return @mail($recipient, $subject, $body, $headers);
+}
+
+function ayushman_qr_mask_email(string $email): string
+{
+    $atPosition = strpos($email, '@');
+    if ($atPosition === false) {
+        return 'your registered email';
+    }
+
+    return substr($email, 0, 1) . '***' . substr($email, $atPosition);
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ayushman_qr_otp_response(405, ['success' => false, 'message' => 'Method not allowed.']);
 }
@@ -86,15 +120,19 @@ $action = is_string($_POST['action'] ?? null) ? trim($_POST['action']) : '';
 $now = time();
 
 if ($action === 'send') {
-    $stmt = $pdo->prepare("SELECT mobile FROM ayushman_applications
+    $stmt = $pdo->prepare("SELECT mobile, email FROM ayushman_applications
                            WHERE card_id = ? AND (payment_status IS NULL OR payment_status = 'paid')
                            LIMIT 1");
     $stmt->execute([$cardId]);
-    $storedMobile = preg_replace('/\D+/', '', (string) $stmt->fetchColumn());
+    $contact = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    $storedMobile = preg_replace('/\D+/', '', (string) ($contact['mobile'] ?? ''));
     if (strlen($storedMobile) === 12 && strncmp($storedMobile, '91', 2) === 0) {
         $storedMobile = substr($storedMobile, 2);
     }
-    if (!preg_match('/^[6-9]\d{9}$/', $storedMobile)) {
+    $hasValidMobile = (bool) preg_match('/^[6-9]\d{9}$/', $storedMobile);
+    $storedEmail = trim((string) ($contact['email'] ?? ''));
+    $hasValidEmail = (bool) filter_var($storedEmail, FILTER_VALIDATE_EMAIL);
+    if (!$hasValidMobile && !$hasValidEmail) {
         ayushman_qr_otp_response(400, ['success' => false, 'message' => 'OTP delivery is unavailable for this card. Please contact support.']);
     }
 
@@ -170,8 +208,16 @@ if ($action === 'send') {
     unset($_SESSION['ayushman_qr_otp']);
     $otp = (string) random_int(100000, 999999);
     $isTestMode = OTP_TEST_MODE && strtolower((string) env('APP_ENV', 'production')) !== 'production';
-    if (!$isTestMode && !ayushman_qr_send_sms_otp('91' . $storedMobile, $otp)) {
-        ayushman_qr_otp_response(502, ['success' => false, 'message' => 'Could not send an OTP to the registered mobile. Please try again later.']);
+    $deliveryMethod = 'sms';
+    if (!$isTestMode) {
+        $smsSent = $hasValidMobile && ayushman_qr_send_sms_otp('91' . $storedMobile, $otp);
+        if (!$smsSent) {
+            $emailSent = $hasValidEmail && ayushman_qr_send_email_otp($storedEmail, $otp);
+            if (!$emailSent) {
+                ayushman_qr_otp_response(502, ['success' => false, 'message' => 'Could not deliver an OTP by SMS or to the registered email. Please try again later.']);
+            }
+            $deliveryMethod = 'email';
+        }
     }
 
     $_SESSION['ayushman_qr_otp'] = [
@@ -186,7 +232,12 @@ if ($action === 'send') {
 
     $response = [
         'success' => true,
-        'message' => 'OTP sent by SMS to the registered mobile ending in ' . substr($storedMobile, -4) . '. It expires in 5 minutes.',
+        'message' => $isTestMode
+            ? 'Development test OTP generated.'
+            : ($deliveryMethod === 'sms'
+                ? 'OTP sent by SMS to the registered mobile ending in ' . substr($storedMobile, -4) . '. It expires in 5 minutes.'
+                : 'SMS delivery failed. OTP sent to the registered email ' . ayushman_qr_mask_email($storedEmail) . '. It expires in 5 minutes.'),
+        'delivery_method' => $isTestMode ? 'test' : $deliveryMethod,
         'test_mode' => $isTestMode,
     ];
     if ($isTestMode) {

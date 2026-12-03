@@ -194,7 +194,7 @@ header('Cache-Control: no-store, private');
     <?php else: ?>
       <div class="lock-icon">&#128274;</div>
       <h1>Verify to view this Health ID</h1>
-      <p>A one-time code will be sent by SMS to the mobile number registered on this card. Only someone with access to that phone can open the card details.</p>
+      <p>A one-time code will be sent to the mobile number registered on this card. If SMS delivery fails, we will send it to the registered email instead.</p>
       <span class="badge">PRIVATE • OTP PROTECTED</span>
 
       <?php if ($cardIdIsValid && !$isAdmin): ?>
