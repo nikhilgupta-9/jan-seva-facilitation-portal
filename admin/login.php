@@ -11,6 +11,10 @@ if (!empty($_SESSION['admin_logged_in'])) {
     exit;
 }
 
+if (empty($_SESSION['admin_login_csrf'])) {
+    $_SESSION['admin_login_csrf'] = bin2hex(random_bytes(32));
+}
+
 // Basic brute-force throttle: lock out after 5 failed attempts within 10
 // minutes (per session/browser). Not a substitute for IP-level protection,
 // but stops naive automated password guessing against this form.
@@ -26,25 +30,36 @@ $_SESSION['login_attempts'] = array_filter($_SESSION['login_attempts'], function
 $isLockedOut = count($_SESSION['login_attempts']) >= $maxAttempts;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if ($isLockedOut) {
+    $csrfToken = $_POST['csrf_token'] ?? '';
+    if (!is_string($csrfToken) || !hash_equals($_SESSION['admin_login_csrf'], $csrfToken)) {
+        $error = 'Your login session expired. Refresh the page and try again.';
+    } elseif ($isLockedOut) {
         $error = 'Too many failed attempts. Please try again in a few minutes.';
     } else {
-        $username = trim($_POST['username'] ?? '');
-        $password = trim($_POST['password'] ?? '');
+        $username = trim(is_string($_POST['username'] ?? null) ? $_POST['username'] : '');
+        $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
         if (!empty($username) && !empty($password)) {
             $stmt = $pdo->prepare("SELECT * FROM admin_users WHERE username = ? LIMIT 1");
             $stmt->execute([$username]);
             $user = $stmt->fetch();
 
-            // Password must match the stored hash — no fallback/default
-            // passwords. The previous bypass here let anyone log into ANY
-            // existing admin account with a guessable password regardless
-            // of what that account's real password actually was.
-            $valid = $user && password_verify($password, $user['password_hash']);
+            // Block known historical defaults until they are rotated with
+            // database/provision_admin.php; never preserve them as fallbacks.
+            $legacyDefaultHash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
+            $storedPasswordHash = (string) ($user['password_hash'] ?? '');
+            $isLegacyDefault = false;
+            if ($user) {
+                $isLegacyDefault = hash_equals($legacyDefaultHash, $storedPasswordHash);
+                if (!$isLegacyDefault && $username === 'admin') {
+                    $isLegacyDefault = password_verify('admin123', $storedPasswordHash);
+                }
+            }
+            $valid = $user && !$isLegacyDefault && password_verify($password, $user['password_hash']);
 
             if ($valid) {
                 $_SESSION['login_attempts'] = [];
+                unset($_SESSION['admin_login_csrf']);
                 // Regenerate the session ID on privilege change to prevent session fixation.
                 session_regenerate_id(true);
                 $_SESSION['admin_logged_in'] = true;
@@ -148,12 +163,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="alert alert-danger py-2" style="font-size: 0.88rem;"><?php echo htmlspecialchars($error); ?></div>
   <?php endif; ?>
 
-  <form method="POST" action="">
+  <form method="POST" action="" autocomplete="on">
+    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_login_csrf'], ENT_QUOTES, 'UTF-8'); ?>">
     <div class="mb-3">
       <label for="username" class="form-label">Administrative Username</label>
       <div class="input-group">
         <span class="input-group-text bg-light"><i class="fas fa-user text-muted"></i></span>
-        <input type="text" id="username" name="username" class="form-control" placeholder="admin" value="admin" required autofocus>
+        <input type="text" id="username" name="username" class="form-control" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
       </div>
     </div>
 
@@ -161,9 +177,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <label for="password" class="form-label">Password</label>
       <div class="input-group">
         <span class="input-group-text bg-light"><i class="fas fa-lock text-muted"></i></span>
-        <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" value="admin123" required>
+        <input type="password" id="password" name="password" class="form-control" placeholder="Password" autocomplete="current-password" required>
       </div>
-      <small class="text-muted">Default demo credentials: <strong>admin</strong> / <strong>admin123</strong></small>
     </div>
 
     <div class="mt-4">

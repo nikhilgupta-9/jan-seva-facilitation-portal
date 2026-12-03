@@ -36,14 +36,8 @@ CREATE TABLE `admin_users` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
--- Dumping data for table `admin_users`
---
-
-LOCK TABLES `admin_users` WRITE;
-/*!40000 ALTER TABLE `admin_users` DISABLE KEYS */;
-INSERT INTO `admin_users` VALUES (1,'admin','$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi','System Administrator','admin@citizenportal.gov.facilitator.in','superadmin','2026-10-22 16:36:37');
-/*!40000 ALTER TABLE `admin_users` ENABLE KEYS */;
-UNLOCK TABLES;
+-- No default administrator is seeded. Create a unique credential using:
+-- php database/provision_admin.php
 
 --
 -- Table structure for table `contact_messages`
@@ -477,4 +471,11 @@ CREATE TABLE IF NOT EXISTS ayushman_applications (
     INDEX idx_status (status),
     INDEX idx_app_no (application_no),
     INDEX idx_email_sent (email_sent)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ayushman_qr_otp_rate_limits (
+    card_id VARCHAR(50) NOT NULL PRIMARY KEY,
+    last_sent_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    window_started_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    send_count SMALLINT UNSIGNED NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

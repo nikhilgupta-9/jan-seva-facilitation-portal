@@ -1,7 +1,9 @@
 <?php
 // Public QR landing page. Card details remain hidden until an OTP sent to the
-// email and WhatsApp contacts registered on that card have been verified.
+// registered mobile number has been verified.
 require_once __DIR__ . '/config/config.php';
+require_once __DIR__ . '/includes/ayushman_payment_schema.php';
+ayushman_ensure_payment_schema($pdo);
 
 $cardId = strtoupper(trim($_GET['id'] ?? ''));
 $token = trim($_GET['token'] ?? '');
@@ -21,9 +23,24 @@ $verifiedCardId = $_SESSION['ayushman_qr_verified_card_id'] ?? '';
 $verifiedUntil = (int) ($_SESSION['ayushman_qr_verified_until'] ?? 0);
 $isVerified = $cardIdIsValid && hash_equals($cardId, (string) $verifiedCardId) && time() < $verifiedUntil;
 $record = null;
+$registeredMobileMask = '';
+
+if ($cardIdIsValid && !$isAdmin && isset($pdo)) {
+    $mobileStmt = $pdo->prepare("SELECT mobile FROM ayushman_applications
+                                 WHERE card_id = ? AND (payment_status IS NULL OR payment_status = 'paid')
+                                 LIMIT 1");
+    $mobileStmt->execute([$cardId]);
+    $storedMobile = preg_replace('/\D+/', '', (string) $mobileStmt->fetchColumn());
+    if (strlen($storedMobile) === 12 && strncmp($storedMobile, '91', 2) === 0) {
+        $storedMobile = substr($storedMobile, 2);
+    }
+    if (preg_match('/^[6-9]\d{9}$/', $storedMobile)) {
+        $registeredMobileMask = '+91 ••••••' . substr($storedMobile, -4);
+    }
+}
 
 if ($cardIdIsValid && $isVerified && isset($pdo)) {
-    $stmt = $pdo->prepare('SELECT application_no, card_id, full_name, dob, gender, mobile, email, address, state, district, pincode, aadhaar_last4, abha_number, ration_card_no, bocw_reg_no, pmjay_letter_no FROM ayushman_applications WHERE card_id = ? LIMIT 1');
+    $stmt = $pdo->prepare("SELECT application_no, card_id, full_name, dob, gender, mobile, email, address, state, district, pincode, aadhaar_last4, abha_number, ration_card_no, bocw_reg_no, pmjay_letter_no FROM ayushman_applications WHERE card_id = ? AND (payment_status IS NULL OR payment_status = 'paid') LIMIT 1");
     $stmt->execute([$cardId]);
     $record = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
@@ -150,7 +167,7 @@ header('Cache-Control: no-store, private');
     <?php if ($isVerified && $record): ?>
       <div class="lock-icon">&#9989;</div>
       <h1>Health ID Information</h1>
-      <p>WhatsApp verification successful. This information will be hidden again after 10 minutes.</p>
+      <p>Mobile verification successful. This information will be hidden again after 10 minutes.</p>
       <span class="badge">VERIFIED • <?php echo htmlspecialchars($record['card_id'], ENT_QUOTES, 'UTF-8'); ?></span>
       <div class="details">
         <h2>Cardholder details</h2>
@@ -177,24 +194,26 @@ header('Cache-Control: no-store, private');
     <?php else: ?>
       <div class="lock-icon">&#128274;</div>
       <h1>Verify to view this Health ID</h1>
-      <p>Enter the email address or phone number saved on this card. Separate codes will be sent to the saved email and WhatsApp number; both are required. Both contacts must be on file.</p>
+      <p>A one-time code will be sent by SMS to the mobile number registered on this card. Only someone with access to that phone can open the card details.</p>
       <span class="badge">PRIVATE • OTP PROTECTED</span>
 
       <?php if ($cardIdIsValid && !$isAdmin): ?>
-        <div id="otp-status" class="status" role="status" aria-live="polite">Enter the email or phone number saved on the card.</div>
+        <div id="otp-status" class="status" role="status" aria-live="polite">
+          <?php if ($registeredMobileMask !== ''): ?>
+            Send a verification code to <?php echo htmlspecialchars($registeredMobileMask, ENT_QUOTES, 'UTF-8'); ?>.
+          <?php else: ?>
+            Verification is unavailable for this card. Please contact support.
+          <?php endif; ?>
+        </div>
         <form id="contact-form" class="contact-form">
-          <label for="contact-input">Registered email or phone number</label>
-          <input id="contact-input" name="contact" type="text" autocomplete="email tel" required>
-          <button type="submit" id="send-button">Send codes to email and WhatsApp</button>
+          <button type="submit" id="send-button" <?php echo $registeredMobileMask === '' ? 'disabled' : ''; ?>>Send OTP to registered mobile</button>
         </form>
         <form id="otp-form" class="otp-form" hidden>
-          <label for="email-otp">Code sent to email</label>
-          <input class="otp-input" id="email-otp" name="email_otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-          <label for="whatsapp-otp" style="margin-top: 12px;">Code sent to WhatsApp</label>
-          <input class="otp-input" id="whatsapp-otp" name="whatsapp_otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-          <button type="submit" id="verify-button">Verify both codes and view information</button>
+          <label for="mobile-otp">SMS verification code</label>
+          <input class="otp-input" id="mobile-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+          <button type="submit" id="verify-button">Verify OTP and view information</button>
         </form>
-        <button type="button" class="resend-button" id="resend-button" hidden>Resend both codes</button>
+        <button type="button" class="resend-button" id="resend-button" hidden>Resend OTP</button>
       <?php elseif ($cardIdIsValid): ?>
         <div id="otp-status" class="status" role="status">Use the authorized Admin Scanner to open this record.</div>
       <?php else: ?>
@@ -215,12 +234,14 @@ header('Cache-Control: no-store, private');
     const form = document.getElementById('otp-form');
     const status = document.getElementById('otp-status');
     const resend = document.getElementById('resend-button');
-    const contactInput = document.getElementById('contact-input');
     const csrfToken = <?php echo json_encode($_SESSION['ayushman_qr_csrf']); ?>;
     const cardId = <?php echo json_encode($cardId); ?>;
+    const registeredMobileMask = <?php echo json_encode($registeredMobileMask); ?>;
 
     async function request(action) {
-      status.textContent = action === 'send' ? 'Sending codes to the saved email and WhatsApp number...' : 'Checking both codes...';
+      status.textContent = action === 'send'
+        ? 'Sending OTP to the registered mobile number ' + registeredMobileMask + '...'
+        : 'Checking the verification code...';
       if (resend) resend.disabled = true;
       const sendButton = document.getElementById('send-button');
       const verifyButton = document.getElementById('verify-button');
@@ -228,11 +249,7 @@ header('Cache-Control: no-store, private');
       if (action === 'verify' && verifyButton) verifyButton.disabled = true;
       try {
         const body = new URLSearchParams({action, card_id: cardId, csrf_token: csrfToken});
-        if (action === 'send') body.set('contact', contactInput.value.trim());
-        if (action === 'verify') {
-          body.set('email_otp', document.getElementById('email-otp').value.trim());
-          body.set('whatsapp_otp', document.getElementById('whatsapp-otp').value.trim());
-        }
+        if (action === 'verify') body.set('otp', document.getElementById('mobile-otp').value.trim());
         const response = await fetch(<?php echo json_encode(BASE_URL . '/api/ayushman_qr_otp.php'); ?>, {
           method: 'POST',
           headers: {'Content-Type': 'application/x-www-form-urlencoded'},
@@ -246,7 +263,7 @@ header('Cache-Control: no-store, private');
             contactForm.hidden = true;
             form.hidden = false;
             resend.hidden = false;
-            document.getElementById('email-otp').focus();
+            document.getElementById('mobile-otp').focus();
           }
         } else if (response.ok && action === 'verify') {
           window.location.reload();

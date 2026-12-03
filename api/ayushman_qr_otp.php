@@ -1,10 +1,9 @@
 <?php
-// Sends and verifies email and WhatsApp OTPs before showing a Digital Health Smart ID record.
+// Sends and verifies an SMS OTP for a card opened through its public QR code.
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, private');
 
 require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../utils/mailer.php';
 
 function ayushman_qr_otp_response(int $status, array $body): void
 {
@@ -13,104 +12,56 @@ function ayushman_qr_otp_response(int $status, array $body): void
     exit;
 }
 
-function ayushman_qr_send_email_otp(string $email, string $otp): bool
+function ayushman_qr_send_sms_otp(string $recipient, string $otp): bool
 {
-    $appName = defined('APP_NAME') ? APP_NAME : 'Citizen Portal';
-    $subject = "{$appName} - Health ID verification code";
-    $body = "Your Health ID verification code is: {$otp}\n\n"
-        . "This code expires in 5 minutes. Do not share it with anyone.";
-
-    if (env('SMTP_HOST')) {
-        try {
-            $sent = smtp_send_mail($email, $subject, $body);
-            if (!$sent) {
-                error_log('Ayushman QR OTP: SMTP did not accept the email code.');
-            }
-            return $sent;
-        } catch (Throwable $e) {
-            error_log('Ayushman QR OTP: email delivery failed: ' . $e->getMessage());
-            return false;
-        }
-    }
-
-    $fromEmail = defined('SUPPORT_EMAIL') ? SUPPORT_EMAIL : 'no-reply@localhost';
-    $headers = "From: {$appName} <{$fromEmail}>\r\n"
-        . "Content-Type: text/plain; charset=UTF-8\r\n";
-    $sent = @mail($email, $subject, $body, $headers);
-    if (!$sent) {
-        error_log('Ayushman QR OTP: PHP mail() did not accept the email code.');
-    }
-    return $sent;
-}
-
-function ayushman_qr_send_whatsapp_otp(string $recipient, string $otp): bool
-{
-    $accessToken = trim(env('WHATSAPP_ACCESS_TOKEN', ''));
-    $phoneNumberId = trim(env('WHATSAPP_PHONE_NUMBER_ID', ''));
-    $templateName = trim(env('WHATSAPP_OTP_TEMPLATE_NAME', ''));
-    $templateLanguage = trim(env('WHATSAPP_OTP_TEMPLATE_LANGUAGE', 'en_US'));
-    $graphVersion = trim(env('WHATSAPP_GRAPH_API_VERSION', 'v27.0'));
-
-    if ($accessToken === ''
-        || !preg_match('/^\d+$/', $phoneNumberId)
-        || !preg_match('/^[a-z0-9_]{1,512}$/', $templateName)
-        || !preg_match('/^[a-z]{2}_[A-Z]{2}$/', $templateLanguage)
-        || !preg_match('/^v\d+\.\d+$/', $graphVersion)
-        || !function_exists('curl_init')) {
-        error_log('Ayushman QR OTP: WhatsApp Cloud API is not configured or cURL is unavailable.');
+    if (SMS_GATEWAY_API_KEY === '' || !function_exists('curl_init')) {
         return false;
     }
 
-    $payload = [
-        'messaging_product' => 'whatsapp',
-        'recipient_type' => 'individual',
-        'to' => $recipient,
-        'type' => 'template',
-        'template' => [
-            'name' => $templateName,
-            'language' => ['code' => $templateLanguage],
-            'components' => [
-                [
-                    'type' => 'body',
-                    'parameters' => [['type' => 'text', 'text' => $otp]],
-                ],
-                [
-                    'type' => 'button',
-                    'sub_type' => 'url',
-                    'index' => '0',
-                    'parameters' => [['type' => 'text', 'text' => $otp]],
-                ],
-            ],
-        ],
-    ];
-
-    $curl = curl_init("https://graph.facebook.com/{$graphVersion}/{$phoneNumberId}/messages");
-    if ($curl === false) {
-        error_log('Ayushman QR OTP: could not initialize the WhatsApp API request.');
+    $request = curl_init('https://www.fast2sms.com/dev/bulkV2');
+    if ($request === false) {
+        error_log('Ayushman QR OTP: could not initialize the SMS API request.');
         return false;
     }
-    curl_setopt_array($curl, [
+
+    curl_setopt_array($request, [
         CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode($payload),
-        CURLOPT_HTTPHEADER => [
-            'Authorization: Bearer ' . $accessToken,
-            'Content-Type: application/json',
-        ],
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_TIMEOUT => 15,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_HTTPHEADER => [
+            'authorization: ' . SMS_GATEWAY_API_KEY,
+            'Content-Type: application/x-www-form-urlencoded',
+        ],
+        CURLOPT_POSTFIELDS => http_build_query([
+            'route' => 'otp',
+            'variables_values' => $otp,
+            'flash' => '0',
+            'numbers' => $recipient,
+        ]),
     ]);
 
-    $responseBody = curl_exec($curl);
-    $httpStatus = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
-    $curlError = curl_error($curl);
-    curl_close($curl);
-    $responseData = is_string($responseBody) ? json_decode($responseBody, true) : null;
+    $gatewayResponse = curl_exec($request);
+    $gatewayStatus = (int) curl_getinfo($request, CURLINFO_HTTP_CODE);
+    $gatewayError = curl_error($request);
+    unset($request);
 
-    if ($responseBody === false || $httpStatus < 200 || $httpStatus >= 300 || empty($responseData['messages'][0]['id'])) {
-        error_log('Ayushman QR OTP: WhatsApp Cloud API delivery failed (HTTP ' . $httpStatus . ')' . ($curlError !== '' ? ': ' . $curlError : '.'));
+    $gatewayData = is_string($gatewayResponse) ? json_decode($gatewayResponse, true) : null;
+    $gatewayAccepted = filter_var($gatewayData['return'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    if ($gatewayResponse === false || $gatewayStatus < 200 || $gatewayStatus >= 300 || !$gatewayAccepted) {
+        $providerMessage = $gatewayData['message'] ?? $gatewayData['msg'] ?? '';
+        if (!is_string($providerMessage)) {
+            $providerMessage = '';
+        }
+        $providerMessage = substr(preg_replace('/[\x00-\x1F\x7F]/', ' ', $providerMessage), 0, 200);
+        error_log('Ayushman QR OTP SMS delivery failed: ' . json_encode([
+            'http_status' => $gatewayStatus,
+            'curl_error' => $gatewayError,
+            'provider_accepted' => $gatewayAccepted,
+            'provider_message' => $providerMessage,
+        ], JSON_UNESCAPED_SLASHES));
         return false;
     }
 
@@ -135,28 +86,21 @@ $action = is_string($_POST['action'] ?? null) ? trim($_POST['action']) : '';
 $now = time();
 
 if ($action === 'send') {
-    $contact = is_string($_POST['contact'] ?? null) ? trim($_POST['contact']) : '';
-    $stmt = $pdo->prepare('SELECT mobile, email FROM ayushman_applications WHERE card_id = ? LIMIT 1');
+    $stmt = $pdo->prepare("SELECT mobile FROM ayushman_applications
+                           WHERE card_id = ? AND (payment_status IS NULL OR payment_status = 'paid')
+                           LIMIT 1");
     $stmt->execute([$cardId]);
-    $record = $stmt->fetch(PDO::FETCH_ASSOC);
-    $storedEmail = strtolower(trim($record['email'] ?? ''));
-    $storedMobile = preg_replace('/\D+/', '', $record['mobile'] ?? '');
-    $inputEmail = strtolower($contact);
-    $inputPhone = preg_replace('/\D+/', '', $contact);
-    $matchesEmail = filter_var($inputEmail, FILTER_VALIDATE_EMAIL) && $storedEmail !== '' && hash_equals($storedEmail, $inputEmail);
-    $inputPhoneValid = (bool) preg_match('/^(?:\+?91[\s-]?)?[6-9]\d{9}$/', $contact);
-    $matchesPhone = $inputPhoneValid && in_array($inputPhone, [$storedMobile, '91' . $storedMobile, substr($storedMobile, -10)], true);
-    if (!$record || (!$matchesEmail && !$matchesPhone)
-        || !filter_var($storedEmail, FILTER_VALIDATE_EMAIL)
-        || !in_array(strlen($storedMobile), [10, 12], true)
-        || (strlen($storedMobile) === 12 && strncmp($storedMobile, '91', 2) !== 0)) {
-        ayushman_qr_otp_response(400, ['success' => false, 'message' => 'Could not verify this contact. Enter the email or phone number saved on the card.']);
+    $storedMobile = preg_replace('/\D+/', '', (string) $stmt->fetchColumn());
+    if (strlen($storedMobile) === 12 && strncmp($storedMobile, '91', 2) === 0) {
+        $storedMobile = substr($storedMobile, 2);
+    }
+    if (!preg_match('/^[6-9]\d{9}$/', $storedMobile)) {
+        ayushman_qr_otp_response(400, ['success' => false, 'message' => 'OTP delivery is unavailable for this card. Please contact support.']);
     }
 
     $sentAt = (int) ($_SESSION['ayushman_qr_otp_sent_at'] ?? 0);
     $sentCount = (int) ($_SESSION['ayushman_qr_otp_sent_count'] ?? 0);
     $windowStart = (int) ($_SESSION['ayushman_qr_otp_window_start'] ?? 0);
-
     if ($now - $sentAt < 60) {
         ayushman_qr_otp_response(429, ['success' => false, 'message' => 'Please wait a minute before requesting another code.']);
     }
@@ -168,122 +112,115 @@ if ($action === 'send') {
         ayushman_qr_otp_response(429, ['success' => false, 'message' => 'Too many codes requested. Please try again later.']);
     }
 
-    $digits = $storedMobile;
-    if (strlen($digits) === 10) {
-        $recipient = '91' . $digits;
-    } else {
-        $recipient = $digits;
-    }
-
-    $ratePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ayushman_qr_otp_' . hash('sha256', $cardId);
-    $rateFile = @fopen($ratePath, 'c+');
-    if ($rateFile === false || !flock($rateFile, LOCK_EX)) {
-        if (is_resource($rateFile)) {
-            fclose($rateFile);
+    try {
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS ayushman_qr_otp_rate_limits (
+                card_id VARCHAR(50) NOT NULL PRIMARY KEY,
+                last_sent_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+                window_started_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+                send_count SMALLINT UNSIGNED NOT NULL DEFAULT 0
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        $pdo->beginTransaction();
+        $insertRate = $pdo->prepare(
+            'INSERT IGNORE INTO ayushman_qr_otp_rate_limits (card_id) VALUES (?)'
+        );
+        $insertRate->execute([$cardId]);
+        $readRate = $pdo->prepare(
+            'SELECT last_sent_at, window_started_at, send_count
+             FROM ayushman_qr_otp_rate_limits WHERE card_id = ? FOR UPDATE'
+        );
+        $readRate->execute([$cardId]);
+        $rateState = $readRate->fetch(PDO::FETCH_ASSOC);
+        if (!$rateState) {
+            throw new RuntimeException('Could not read the card OTP rate limit.');
         }
-        error_log('Ayushman QR OTP: could not acquire the rate-limit lock.');
-        ayushman_qr_otp_response(503, ['success' => false, 'message' => 'OTP service is temporarily unavailable. Please try again later.']);
-    }
 
-    rewind($rateFile);
-    $rateState = json_decode(stream_get_contents($rateFile), true);
-    $sendTimes = is_array($rateState['send_times'] ?? null)
-        ? array_values(array_filter($rateState['send_times'], static fn($sentAt) => is_int($sentAt) && $now - $sentAt < 3600))
-        : [];
-    $lastCardSend = $sendTimes ? max($sendTimes) : 0;
-    if ($now - $lastCardSend < 60 || count($sendTimes) >= 5) {
-        flock($rateFile, LOCK_UN);
-        fclose($rateFile);
-        ayushman_qr_otp_response(429, ['success' => false, 'message' => 'Too many codes requested for this card. Please try again later.']);
-    }
+        $lastCardSend = (int) $rateState['last_sent_at'];
+        $cardWindowStart = (int) $rateState['window_started_at'];
+        $cardSendCount = (int) $rateState['send_count'];
+        if ($now - $lastCardSend < 60) {
+            $pdo->rollBack();
+            ayushman_qr_otp_response(429, ['success' => false, 'message' => 'Too many codes requested for this card. Please try again later.']);
+        }
+        if ($now - $cardWindowStart >= 3600) {
+            $cardSendCount = 0;
+            $cardWindowStart = $now;
+        }
+        if ($cardSendCount >= 5) {
+            $pdo->rollBack();
+            ayushman_qr_otp_response(429, ['success' => false, 'message' => 'Too many codes requested for this card. Please try again later.']);
+        }
 
-    $sendTimes[] = $now;
-    rewind($rateFile);
-    $rateSaved = ftruncate($rateFile, 0)
-        && fwrite($rateFile, json_encode(['send_times' => $sendTimes])) !== false
-        && fflush($rateFile);
-    flock($rateFile, LOCK_UN);
-    fclose($rateFile);
-    if (!$rateSaved) {
-        error_log('Ayushman QR OTP: could not persist the rate limit.');
+        $saveRate = $pdo->prepare(
+            'UPDATE ayushman_qr_otp_rate_limits
+             SET last_sent_at = ?, window_started_at = ?, send_count = ?
+             WHERE card_id = ?'
+        );
+        $saveRate->execute([$now, $cardWindowStart ?: $now, $cardSendCount + 1, $cardId]);
+        $pdo->commit();
+    } catch (Throwable $rateLimitError) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Ayushman QR OTP rate-limit storage failed: ' . $rateLimitError->getMessage());
         ayushman_qr_otp_response(503, ['success' => false, 'message' => 'OTP service is temporarily unavailable. Please try again later.']);
     }
 
     unset($_SESSION['ayushman_qr_otp']);
-    $emailOtp = (string) random_int(100000, 999999);
-    $whatsappOtp = (string) random_int(100000, 999999);
-    $emailSent = ayushman_qr_send_email_otp($storedEmail, $emailOtp);
-    $whatsappSent = ayushman_qr_send_whatsapp_otp($recipient, $whatsappOtp);
-
-    if (!$emailSent || !$whatsappSent) {
-        ayushman_qr_otp_response(502, ['success' => false, 'message' => 'Could not send codes to both email and WhatsApp. Check the saved contact details or try again later.']);
+    $otp = (string) random_int(100000, 999999);
+    $isTestMode = OTP_TEST_MODE && strtolower((string) env('APP_ENV', 'production')) !== 'production';
+    if (!$isTestMode && !ayushman_qr_send_sms_otp('91' . $storedMobile, $otp)) {
+        ayushman_qr_otp_response(502, ['success' => false, 'message' => 'Could not send an OTP to the registered mobile. Please try again later.']);
     }
 
     $_SESSION['ayushman_qr_otp'] = [
         'card_id' => $cardId,
-        'email_hash' => hash_hmac('sha256', $emailOtp, session_id()),
-        'whatsapp_hash' => hash_hmac('sha256', $whatsappOtp, session_id()),
+        'otp_hash' => hash_hmac('sha256', $otp, session_id()),
         'expires_at' => $now + 300,
         'attempts' => 0,
-        'email_verified' => false,
-        'whatsapp_verified' => false,
     ];
     $_SESSION['ayushman_qr_otp_sent_at'] = $now;
     $_SESSION['ayushman_qr_otp_sent_count'] = $sentCount + 1;
     $_SESSION['ayushman_qr_otp_window_start'] = $windowStart ?: $now;
 
-    ayushman_qr_otp_response(200, [
+    $response = [
         'success' => true,
-        'message' => 'Separate codes were sent to the saved email and WhatsApp number. Both are required and expire in 5 minutes.',
-    ]);
+        'message' => 'OTP sent by SMS to the registered mobile ending in ' . substr($storedMobile, -4) . '. It expires in 5 minutes.',
+        'test_mode' => $isTestMode,
+    ];
+    if ($isTestMode) {
+        $response['demo_otp'] = $otp;
+    }
+    ayushman_qr_otp_response(200, $response);
 }
 
 if ($action === 'verify') {
     $auth = $_SESSION['ayushman_qr_otp'] ?? null;
-    $emailOtp = is_string($_POST['email_otp'] ?? null) ? trim($_POST['email_otp']) : '';
-    $whatsappOtp = is_string($_POST['whatsapp_otp'] ?? null) ? trim($_POST['whatsapp_otp']) : '';
-
-    if (!$auth || !hash_equals($auth['card_id'], $cardId) || $now >= (int) $auth['expires_at']) {
+    $otp = is_string($_POST['otp'] ?? null) ? trim($_POST['otp']) : '';
+    if (!is_array($auth)
+        || !hash_equals((string) ($auth['card_id'] ?? ''), $cardId)
+        || $now >= (int) ($auth['expires_at'] ?? 0)) {
         unset($_SESSION['ayushman_qr_otp']);
-        ayushman_qr_otp_response(400, ['success' => false, 'message' => 'Code expired. Request a new WhatsApp code.']);
+        ayushman_qr_otp_response(400, ['success' => false, 'message' => 'OTP expired. Request a new code.']);
     }
 
-    if ((int) $auth['attempts'] >= 5) {
+    if ((int) ($auth['attempts'] ?? 0) >= 5) {
         unset($_SESSION['ayushman_qr_otp']);
-        ayushman_qr_otp_response(429, ['success' => false, 'message' => 'Too many incorrect codes. Request a new code.']);
+        ayushman_qr_otp_response(429, ['success' => false, 'message' => 'Too many incorrect codes. Request a new OTP.']);
     }
 
-    $invalidCode = false;
-    foreach ([
-        [$emailOtp, 'email_hash', 'email_verified'],
-        [$whatsappOtp, 'whatsapp_hash', 'whatsapp_verified'],
-    ] as [$value, $hashKey, $verifiedKey]) {
-        if (!empty($_SESSION['ayushman_qr_otp'][$verifiedKey])) {
-            continue;
-        }
-        $expectedHash = hash_hmac('sha256', $value, session_id());
-        if (!preg_match('/^\d{6}$/', $value)
-            || !hash_equals($_SESSION['ayushman_qr_otp'][$hashKey], $expectedHash)) {
-            $invalidCode = true;
-            continue;
-        }
-        $_SESSION['ayushman_qr_otp'][$verifiedKey] = true;
-    }
-
-    if ($invalidCode) {
-        $_SESSION['ayushman_qr_otp']['attempts'] = (int) $auth['attempts'] + 1;
-        ayushman_qr_otp_response(400, ['success' => false, 'message' => 'One or both codes are incorrect. Check your email and WhatsApp codes.']);
-    }
-
-    if (empty($_SESSION['ayushman_qr_otp']['email_verified']) || empty($_SESSION['ayushman_qr_otp']['whatsapp_verified'])) {
-        ayushman_qr_otp_response(400, ['success' => false, 'message' => 'Both email and WhatsApp codes are required.']);
+    $auth['attempts']++;
+    $_SESSION['ayushman_qr_otp'] = $auth;
+    $providedHash = hash_hmac('sha256', $otp, session_id());
+    if (!preg_match('/^\d{6}$/', $otp) || !hash_equals((string) $auth['otp_hash'], $providedHash)) {
+        ayushman_qr_otp_response(400, ['success' => false, 'message' => 'Incorrect OTP. Please try again.']);
     }
 
     session_regenerate_id(true);
     unset($_SESSION['ayushman_qr_otp']);
     $_SESSION['ayushman_qr_verified_card_id'] = $cardId;
     $_SESSION['ayushman_qr_verified_until'] = $now + 600;
-
     ayushman_qr_otp_response(200, ['success' => true, 'message' => 'Verified. Loading the card information...']);
 }
 
