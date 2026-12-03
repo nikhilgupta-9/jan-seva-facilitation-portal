@@ -132,10 +132,16 @@
                 .then(function (result) {
                     otpPanel.style.display = 'block';
                     otpInput.focus();
-                    status.textContent = result.test_mode && result.demo_otp
-                        ? result.message + ' Test OTP: ' + result.demo_otp
-                        : result.message;
-                    status.className = 'text-success';
+                    if (result.delivery_mode === 'onscreen_fallback' && result.fallback_otp) {
+                        status.textContent = result.message + ' Temporary OTP: ' + result.fallback_otp;
+                        status.className = 'text-warning';
+                    } else if (result.test_mode && result.demo_otp) {
+                        status.textContent = result.message + ' Test OTP: ' + result.demo_otp;
+                        status.className = 'text-success';
+                    } else {
+                        status.textContent = result.message;
+                        status.className = 'text-success';
+                    }
                 })
                 .catch(function (error) {
                     status.textContent = error.message;

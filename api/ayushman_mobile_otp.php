@@ -1,5 +1,6 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, private');
 require_once __DIR__ . '/../config/config.php';
 
 function ayushman_otp_response(int $status, array $response): void
@@ -43,48 +44,50 @@ if ($action === 'send') {
     }
 
     $otp = (string) random_int(100000, 999999);
+    $deliveryMode = $isTestMode ? 'test' : 'sms';
     if (!$isTestMode) {
         if (SMS_GATEWAY_API_KEY === '' || !function_exists('curl_init')) {
-            ayushman_otp_response(503, ['success' => false, 'message' => 'SMS OTP is not configured. Please contact support.']);
-        }
+            $deliveryMode = 'onscreen_fallback';
+            error_log('Ayushman mobile OTP SMS unavailable; using temporary on-screen fallback.');
+        } else {
+            $request = curl_init('https://www.fast2sms.com/dev/bulkV2');
+            curl_setopt_array($request, [
+                CURLOPT_POST => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_TIMEOUT => 15,
+                CURLOPT_HTTPHEADER => [
+                    'authorization: ' . SMS_GATEWAY_API_KEY,
+                    'Content-Type: application/x-www-form-urlencoded',
+                ],
+                CURLOPT_POSTFIELDS => http_build_query([
+                    'route' => 'otp',
+                    'variables_values' => $otp,
+                    'flash' => '0',
+                    'numbers' => $phone,
+                ]),
+            ]);
+            $gatewayResponse = curl_exec($request);
+            $gatewayStatus = (int) curl_getinfo($request, CURLINFO_HTTP_CODE);
+            $gatewayError = curl_error($request);
+            unset($request);
 
-        $request = curl_init('https://www.fast2sms.com/dev/bulkV2');
-        curl_setopt_array($request, [
-            CURLOPT_POST => true,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_HTTPHEADER => [
-                'authorization: ' . SMS_GATEWAY_API_KEY,
-                'Content-Type: application/x-www-form-urlencoded',
-            ],
-            CURLOPT_POSTFIELDS => http_build_query([
-                'route' => 'otp',
-                'variables_values' => $otp,
-                'flash' => '0',
-                'numbers' => $phone,
-            ]),
-        ]);
-        $gatewayResponse = curl_exec($request);
-        $gatewayStatus = (int) curl_getinfo($request, CURLINFO_HTTP_CODE);
-        $gatewayError = curl_error($request);
-        unset($request);
-
-        $gatewayData = is_string($gatewayResponse) ? json_decode($gatewayResponse, true) : null;
-        $gatewayAccepted = filter_var($gatewayData['return'] ?? false, FILTER_VALIDATE_BOOLEAN);
-        if ($gatewayResponse === false || $gatewayStatus < 200 || $gatewayStatus >= 300 || !$gatewayAccepted) {
-            $providerMessage = $gatewayData['message'] ?? $gatewayData['msg'] ?? '';
-            if (!is_string($providerMessage)) {
-                $providerMessage = '';
+            $gatewayData = is_string($gatewayResponse) ? json_decode($gatewayResponse, true) : null;
+            $gatewayAccepted = filter_var($gatewayData['return'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            if ($gatewayResponse === false || $gatewayStatus < 200 || $gatewayStatus >= 300 || !$gatewayAccepted) {
+                $providerMessage = $gatewayData['message'] ?? $gatewayData['msg'] ?? '';
+                if (!is_string($providerMessage)) {
+                    $providerMessage = '';
+                }
+                $providerMessage = substr(preg_replace('/[\x00-\x1F\x7F]/', ' ', $providerMessage), 0, 200);
+                error_log('Ayushman mobile OTP delivery failed: ' . json_encode([
+                    'http_status' => $gatewayStatus,
+                    'curl_error' => $gatewayError,
+                    'provider_accepted' => $gatewayAccepted,
+                    'provider_message' => $providerMessage,
+                ], JSON_UNESCAPED_SLASHES));
+                $deliveryMode = 'onscreen_fallback';
             }
-            $providerMessage = substr(preg_replace('/[\x00-\x1F\x7F]/', ' ', $providerMessage), 0, 200);
-            error_log('Ayushman mobile OTP delivery failed: ' . json_encode([
-                'http_status' => $gatewayStatus,
-                'curl_error' => $gatewayError,
-                'provider_accepted' => $gatewayAccepted,
-                'provider_message' => $providerMessage,
-            ], JSON_UNESCAPED_SLASHES));
-            ayushman_otp_response(502, ['success' => false, 'message' => 'Could not send OTP. Check the number and try again.']);
         }
     }
 
@@ -101,12 +104,19 @@ if ($action === 'send') {
 
     $response = [
         'success' => true,
-        'message' => 'OTP sent to the mobile ending in ' . substr($phone, -4) . '.',
+        'message' => $deliveryMode === 'sms'
+            ? 'OTP sent to the mobile ending in ' . substr($phone, -4) . '.'
+            : ($deliveryMode === 'onscreen_fallback'
+                ? 'SMS delivery failed and WhatsApp OTP is not configured yet. Use the temporary OTP shown below. This does not verify phone ownership.'
+                : 'Development test OTP generated.'),
         'expires_in' => OTP_EXPIRY_MINUTES * 60,
         'test_mode' => $isTestMode,
+        'delivery_mode' => $deliveryMode,
     ];
     if ($isTestMode) {
         $response['demo_otp'] = $otp;
+    } elseif ($deliveryMode === 'onscreen_fallback') {
+        $response['fallback_otp'] = $otp;
     }
     ayushman_otp_response(200, $response);
 }
