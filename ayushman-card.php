@@ -341,8 +341,8 @@ if ($isPaymentPending) {
 }
 
 .cyber-qr-box {
-    width: 90px;
-    height: 90px;
+    width: 112px;
+    height: 112px;
     position: relative;
     display: flex;
     align-items: center;
@@ -365,8 +365,8 @@ if ($isPaymentPending) {
 .qr-code-white-card {
     position: relative;
     z-index: 3;
-    width: 66px;
-    height: 66px;
+    width: 92px;
+    height: 92px;
     background: #ffffff;
     border-radius: 8px;
     padding: 3px;
@@ -608,12 +608,12 @@ if ($isPaymentPending) {
         line-height: 1.18;
     }
     .cyber-qr-box {
-        width: 54px;
-        height: 54px;
+        width: 78px;
+        height: 78px;
     }
     .qr-code-white-card {
-        width: 46px;
-        height: 46px;
+        width: 68px;
+        height: 68px;
         border-radius: 4px;
         padding: 2px;
     }
@@ -1029,16 +1029,16 @@ if ($isPaymentPending) {
         font-size: 4.4pt !important;
     }
     .cyber-qr-box {
-        width: 16.5mm !important;
-        height: 18mm !important;
-        min-width: 16.5mm !important;
+        width: 19.5mm !important;
+        height: 19.5mm !important;
+        min-width: 19.5mm !important;
     }
     .cyber-iris-svg {
         display: none !important;
     }
     .qr-code-white-card {
-        width: 16mm !important;
-        height: 16mm !important;
+        width: 19mm !important;
+        height: 19mm !important;
         padding: 0.3mm !important;
         box-shadow: none !important;
         border: 0.3pt solid #00e5ff !important;
@@ -1733,8 +1733,8 @@ document.addEventListener("DOMContentLoaded", function() {
       qrTarget.innerHTML = "";
       new QRCode(qrTarget, {
         text: qrData,
-        width: 66,
-        height: 66,
+        width: 180,
+        height: 180,
         colorDark: "#051937",
         colorLight: "#ffffff",
         correctLevel: QRCode.CorrectLevel.M

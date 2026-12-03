@@ -16,6 +16,9 @@ while (ob_get_level()) {
 require_once dirname(__DIR__) . '/config/config.php';
 require_once dirname(__DIR__) . '/config/ayushman_crypto.php';
 require_once dirname(__DIR__) . '/includes/ayushman_payment_schema.php';
+if (!defined('AYUSHMAN_HELPDESK_FEE')) {
+    define('AYUSHMAN_HELPDESK_FEE', 350.00);
+}
 ayushman_ensure_payment_schema($pdo, true);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -330,10 +333,11 @@ try {
     exit;
 
 } catch (\Throwable $e) {
+    error_log('Ayushman application submission failed: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode([
         'success' => false,
-        'message' => 'डेटाबेस में सुरक्षित करने में त्रुटि हुई: ' . $e->getMessage()
+        'message' => 'आवेदन सुरक्षित नहीं हो सका। कृपया कुछ देर बाद पुनः प्रयास करें या सहायता से संपर्क करें।'
     ]);
     exit;
 }
