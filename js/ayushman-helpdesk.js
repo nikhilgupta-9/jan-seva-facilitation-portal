@@ -419,9 +419,9 @@
                     if (overlay) overlay.style.display = 'none';
                     if (submitBtn) {
                         submitBtn.disabled = false;
-                        submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Pay ₹350 &amp; Generate Card';
+                        submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Continue to ₹350 Payment';
                     }
-                    openPaymentCheckout(pendingPayment);
+                    displayPaymentReady();
 
                 } else {
                     // Handle failure or validation errors smoothly without reload
@@ -451,7 +451,7 @@
 
         function openPaymentCheckout(payment) {
             if (typeof window.Razorpay !== 'function') {
-                displayFormErrors(['Secure payment checkout is unavailable. Please refresh the page and try again.']);
+                displayFormErrors(['Secure payment checkout is unavailable. Check your connection, then click the payment button again.']);
                 return;
             }
 
@@ -503,7 +503,7 @@
                 modal: {
                     ondismiss: function () {
                         if (!verificationStarted) {
-                            displayFormErrors(['Payment was not completed. Click “Pay ₹350 & Generate Card” to retry.']);
+                            displayFormErrors(['Payment was not completed. Click “Continue to ₹350 Payment” to retry.']);
                         }
                     },
                 },
@@ -519,6 +519,19 @@
             } catch (error) {
                 displayFormErrors([error.message || 'Could not open secure payment checkout.']);
             }
+        }
+
+        function displayPaymentReady() {
+            if (!alertBox) return;
+
+            const isHi = (document.documentElement.getAttribute('lang') === 'hi');
+            alertBox.innerHTML = '<div class="alert alert-info ayush-alert-errors" role="status">'
+                + (isHi
+                    ? 'आपका आवेदन सुरक्षित हो गया है। Razorpay भुगतान खोलने के लिए नीचे दिए गए भुगतान बटन पर क्लिक करें।'
+                    : 'Your application is saved. Click the payment button below to open secure Razorpay checkout.')
+                + '</div>';
+            alertBox.style.display = 'block';
+            if (submitBtn) submitBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
         function displayFormErrors(errors) {
