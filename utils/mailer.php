@@ -340,7 +340,7 @@ function send_ayushman_confirmation_email(array $app): bool
         $cardLink,
         "",
         "SECURITY NOTICE:",
-        "Your Digital Health Smart ID features an AES-256 encrypted QR Code adhering to NHA & DPDP security guidelines. Standard public scanners cannot read or extract your personal identity data. Only authorized administrative officers with official scanner terminals can decrypt and verify your record.",
+        "Your Digital Health Smart ID features an AES-256 encrypted, URL-encoded QR Code. Scanning it opens a session-protected verification page valid for 30 minutes per session before expiring automatically.",
         "",
         "Helpline: " . (defined('HELPLINE_NUMBER') ? HELPLINE_NUMBER : '1800-11-2026'),
         "Support Email: " . (defined('SUPPORT_EMAIL') ? SUPPORT_EMAIL : 'support@citizenportal.facilitator.in'),

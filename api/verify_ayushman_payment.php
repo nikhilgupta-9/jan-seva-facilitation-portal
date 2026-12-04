@@ -171,6 +171,20 @@ try {
     }
 
     $pdo->commit();
+
+    $verifiedCardId = (string) ($cardId ?? ($application['card_id'] ?? ''));
+    if ($verifiedCardId !== '') {
+        $now = time();
+        $_SESSION['ayushman_qr_verified_card_id'] = $verifiedCardId;
+        $_SESSION['ayushman_qr_verified_until'] = $now + 1800;
+        if (!isset($_SESSION['ayushman_qr_view_sessions']) || !is_array($_SESSION['ayushman_qr_view_sessions'])) {
+            $_SESSION['ayushman_qr_view_sessions'] = [];
+        }
+        $_SESSION['ayushman_qr_view_sessions'][$verifiedCardId] = [
+            'started_at' => $now,
+            'expires_at' => $now + 1800,
+        ];
+    }
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();

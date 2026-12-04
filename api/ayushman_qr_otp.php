@@ -1,5 +1,5 @@
 <?php
-// Sends and verifies an SMS OTP for a card opened through its public QR code.
+// Sends and verifies a WhatsApp/email OTP for a card opened through its public QR code.
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, private');
 
@@ -11,62 +11,6 @@ function ayushman_qr_otp_response(int $status, array $body): void
     http_response_code($status);
     echo json_encode($body);
     exit;
-}
-
-function ayushman_qr_send_sms_otp(string $recipient, string $otp): bool
-{
-    if (SMS_GATEWAY_API_KEY === '' || !function_exists('curl_init')) {
-        return false;
-    }
-
-    $request = curl_init('https://www.fast2sms.com/dev/bulkV2');
-    if ($request === false) {
-        error_log('Ayushman QR OTP: could not initialize the SMS API request.');
-        return false;
-    }
-
-    curl_setopt_array($request, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT => 15,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-        CURLOPT_HTTPHEADER => [
-            'authorization: ' . SMS_GATEWAY_API_KEY,
-            'Content-Type: application/x-www-form-urlencoded',
-        ],
-        CURLOPT_POSTFIELDS => http_build_query([
-            'route' => 'otp',
-            'variables_values' => $otp,
-            'flash' => '0',
-            'numbers' => $recipient,
-        ]),
-    ]);
-
-    $gatewayResponse = curl_exec($request);
-    $gatewayStatus = (int) curl_getinfo($request, CURLINFO_HTTP_CODE);
-    $gatewayError = curl_error($request);
-    unset($request);
-
-    $gatewayData = is_string($gatewayResponse) ? json_decode($gatewayResponse, true) : null;
-    $gatewayAccepted = filter_var($gatewayData['return'] ?? false, FILTER_VALIDATE_BOOLEAN);
-    if ($gatewayResponse === false || $gatewayStatus < 200 || $gatewayStatus >= 300 || !$gatewayAccepted) {
-        $providerMessage = $gatewayData['message'] ?? $gatewayData['msg'] ?? '';
-        if (!is_string($providerMessage)) {
-            $providerMessage = '';
-        }
-        $providerMessage = substr(preg_replace('/[\x00-\x1F\x7F]/', ' ', $providerMessage), 0, 200);
-        error_log('Ayushman QR OTP SMS delivery failed: ' . json_encode([
-            'http_status' => $gatewayStatus,
-            'curl_error' => $gatewayError,
-            'provider_accepted' => $gatewayAccepted,
-            'provider_message' => $providerMessage,
-        ], JSON_UNESCAPED_SLASHES));
-        return false;
-    }
-
-    return true;
 }
 
 function ayushman_qr_send_email_otp(string $recipient, string $otp): bool
@@ -90,6 +34,94 @@ function ayushman_qr_send_email_otp(string $recipient, string $otp): bool
         . "Content-Type: text/plain; charset=UTF-8\r\n";
 
     return @mail($recipient, $subject, $body, $headers);
+}
+
+function ayushman_qr_send_whatsapp_otp(string $recipient, string $otp): bool
+{
+    $phoneNumberId = trim((string) env('WHATSAPP_PHONE_NUMBER_ID', ''));
+    $accessToken = trim((string) env('WHATSAPP_ACCESS_TOKEN', ''));
+    $templateName = trim((string) env('WHATSAPP_OTP_TEMPLATE_NAME', ''));
+    $templateLanguage = trim((string) env('WHATSAPP_OTP_TEMPLATE_LANGUAGE', 'en_US'));
+    $apiVersion = trim((string) env('WHATSAPP_GRAPH_API_VERSION', 'v27.0'));
+
+    if ($phoneNumberId === '' || $accessToken === '' || $templateName === ''
+        || !preg_match('/^v\d+\.\d+$/', $apiVersion) || !function_exists('curl_init')) {
+        return false;
+    }
+
+    $request = curl_init(
+        'https://graph.facebook.com/' . $apiVersion . '/' . rawurlencode($phoneNumberId) . '/messages'
+    );
+    if ($request === false) {
+        error_log('Ayushman QR OTP: could not initialize the WhatsApp API request.');
+        return false;
+    }
+
+    $payload = [
+        'messaging_product' => 'whatsapp',
+        'recipient_type' => 'individual',
+        'to' => $recipient,
+        'type' => 'template',
+        'template' => [
+            'name' => $templateName,
+            'language' => ['code' => $templateLanguage],
+            'components' => [
+                [
+                    'type' => 'body',
+                    'parameters' => [[
+                        'type' => 'text',
+                        'text' => $otp,
+                    ]],
+                ],
+                [
+                    'type' => 'button',
+                    'sub_type' => 'url',
+                    'index' => '0',
+                    'parameters' => [[
+                        'type' => 'text',
+                        'text' => $otp,
+                    ]],
+                ],
+            ],
+        ],
+    ];
+
+    curl_setopt_array($request, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_HTTPHEADER => [
+            'Authorization: Bearer ' . $accessToken,
+            'Content-Type: application/json',
+        ],
+        CURLOPT_POSTFIELDS => json_encode($payload),
+    ]);
+
+    $gatewayResponse = curl_exec($request);
+    $gatewayStatus = (int) curl_getinfo($request, CURLINFO_HTTP_CODE);
+    $gatewayError = curl_error($request);
+    unset($request);
+
+    $gatewayData = is_string($gatewayResponse) ? json_decode($gatewayResponse, true) : null;
+    if ($gatewayResponse === false || $gatewayStatus < 200 || $gatewayStatus >= 300
+        || empty($gatewayData['messages'][0]['id'])) {
+        $providerMessage = $gatewayData['error']['message'] ?? '';
+        if (!is_string($providerMessage)) {
+            $providerMessage = '';
+        }
+        $providerMessage = substr(preg_replace('/[\x00-\x1F\x7F]/', ' ', $providerMessage), 0, 200);
+        error_log('Ayushman QR OTP WhatsApp delivery failed: ' . json_encode([
+            'http_status' => $gatewayStatus,
+            'curl_error' => $gatewayError,
+            'provider_message' => $providerMessage,
+        ], JSON_UNESCAPED_SLASHES));
+        return false;
+    }
+
+    return true;
 }
 
 function ayushman_qr_mask_email(string $email): string
@@ -208,13 +240,14 @@ if ($action === 'send') {
     unset($_SESSION['ayushman_qr_otp']);
     $otp = (string) random_int(100000, 999999);
     $isTestMode = OTP_TEST_MODE && strtolower((string) env('APP_ENV', 'production')) !== 'production';
-    $deliveryMethod = 'sms';
+    $deliveryMethod = 'whatsapp';
     if (!$isTestMode) {
-        $smsSent = $hasValidMobile && ayushman_qr_send_sms_otp('91' . $storedMobile, $otp);
-        if (!$smsSent) {
+        $whatsappSent = $hasValidMobile
+            && ayushman_qr_send_whatsapp_otp('91' . $storedMobile, $otp);
+        if (!$whatsappSent) {
             $emailSent = $hasValidEmail && ayushman_qr_send_email_otp($storedEmail, $otp);
             if (!$emailSent) {
-                ayushman_qr_otp_response(502, ['success' => false, 'message' => 'Could not deliver an OTP by SMS or to the registered email. Please try again later.']);
+                ayushman_qr_otp_response(502, ['success' => false, 'message' => 'Could not deliver an OTP by WhatsApp or to the registered email. Please try again later.']);
             }
             $deliveryMethod = 'email';
         }
@@ -234,9 +267,9 @@ if ($action === 'send') {
         'success' => true,
         'message' => $isTestMode
             ? 'Development test OTP generated.'
-            : ($deliveryMethod === 'sms'
-                ? 'OTP sent by SMS to the registered mobile ending in ' . substr($storedMobile, -4) . '. It expires in 5 minutes.'
-                : 'SMS delivery failed. OTP sent to the registered email ' . ayushman_qr_mask_email($storedEmail) . '. It expires in 5 minutes.'),
+            : ($deliveryMethod === 'whatsapp'
+                ? 'OTP sent on WhatsApp to the registered mobile ending in ' . substr($storedMobile, -4) . '. It expires in 5 minutes.'
+                : 'WhatsApp delivery failed. OTP sent to the registered email ' . ayushman_qr_mask_email($storedEmail) . '. It expires in 5 minutes.'),
         'delivery_method' => $isTestMode ? 'test' : $deliveryMethod,
         'test_mode' => $isTestMode,
     ];

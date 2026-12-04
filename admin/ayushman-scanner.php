@@ -2,6 +2,10 @@
 // admin/ayushman-scanner.php - Official In-built Encrypted QR Scanner & Citizen Verification Terminal
 require_once __DIR__ . '/auth.php';
 
+if (empty($_SESSION['admin_csrf_token'])) {
+    $_SESSION['admin_csrf_token'] = bin2hex(random_bytes(32));
+}
+
 $page_title = 'Official Admin Encrypted QR Scanner & Dossier Terminal';
 
 // Cards now carry just a short Card ID in their QR (?id=...) — no AES
@@ -46,11 +50,22 @@ if (!empty($initialCardId) && isset($pdo)) {
             }
         }
     }
-    $initialDecrypted = ayushman_decrypt_payload($tokenToDecrypt);
-    if ($initialDecrypted && !empty($initialDecrypted['app_no']) && isset($pdo)) {
-        $stmt = $pdo->prepare("SELECT * FROM ayushman_applications WHERE application_no = ? LIMIT 1");
-        $stmt->execute([$initialDecrypted['app_no']]);
-        $initialDbRecord = $stmt->fetch();
+    $initialDecrypted = ayushman_decrypt_qr_token($tokenToDecrypt);
+    if ($initialDecrypted && isset($pdo)) {
+        if (!empty($initialDecrypted['card_id'])) {
+            $stmt = $pdo->prepare("SELECT * FROM ayushman_applications WHERE card_id = ? LIMIT 1");
+            $stmt->execute([$initialDecrypted['card_id']]);
+            $initialDbRecord = $stmt->fetch();
+        } elseif (!empty($initialDecrypted['app_no'])) {
+            $stmt = $pdo->prepare("SELECT * FROM ayushman_applications WHERE application_no = ? LIMIT 1");
+            $stmt->execute([$initialDecrypted['app_no']]);
+            $initialDbRecord = $stmt->fetch();
+        }
+        if ($initialDbRecord) {
+            $initialDecrypted['app_no'] = $initialDecrypted['app_no'] ?? $initialDbRecord['application_no'];
+            $initialDecrypted['card_id'] = $initialDecrypted['card_id'] ?? $initialDbRecord['card_id'];
+            $initialDecrypted['aadhaar_last4'] = $initialDecrypted['aadhaar_last4'] ?? $initialDbRecord['aadhaar_last4'];
+        }
     }
 }
 
@@ -1004,6 +1019,7 @@ include __DIR__ . '/header.php';
       form.method = "POST";
       form.action = baseUrl + "/admin/ayushman-helpdesk.php";
       form.innerHTML = `
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
         <input type="hidden" name="action" value="update_status">
         <input type="hidden" name="app_id" value="${currentDbAppId}">
         <input type="hidden" name="status" value="approved">

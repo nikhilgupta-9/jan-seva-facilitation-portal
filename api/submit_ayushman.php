@@ -105,7 +105,7 @@ $aadhaarLast4 = substr($rawAadhaar, -4);
 
 // 4. Duplicate Check: Redirect immediately if mobile already has an application
 try {
-    $checkStmt = $pdo->prepare("SELECT application_no FROM ayushman_applications
+    $checkStmt = $pdo->prepare("SELECT application_no, card_id FROM ayushman_applications
                                 WHERE mobile = ? AND (payment_status IS NULL OR payment_status = 'paid')
                                 ORDER BY id DESC LIMIT 1");
     $checkStmt->execute([$mobile]);
@@ -113,6 +113,18 @@ try {
 
     if ($existing && !empty($existing['application_no'])) {
         $existingAppNo = $existing['application_no'];
+        if (!empty($existing['card_id'])) {
+            $now = time();
+            $_SESSION['ayushman_qr_verified_card_id'] = $existing['card_id'];
+            $_SESSION['ayushman_qr_verified_until'] = $now + 1800;
+            if (!isset($_SESSION['ayushman_qr_view_sessions']) || !is_array($_SESSION['ayushman_qr_view_sessions'])) {
+                $_SESSION['ayushman_qr_view_sessions'] = [];
+            }
+            $_SESSION['ayushman_qr_view_sessions'][$existing['card_id']] = [
+                'started_at' => $now,
+                'expires_at' => $now + 1800,
+            ];
+        }
         echo json_encode([
             'success'        => true,
             'is_existing'    => true,

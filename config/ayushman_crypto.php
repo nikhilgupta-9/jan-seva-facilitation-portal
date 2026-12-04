@@ -75,6 +75,77 @@ function ayushman_decrypt_payload(string $token): ?array
 }
 
 /**
+ * Encrypt a Card ID into a compact, tamper-proof URL-safe token for QR codes.
+ * Format: v2.<base64url(iv[16] . ciphertext . hmac16[16])>
+ */
+function ayushman_encrypt_qr_token(string $cardId): string
+{
+    $keyBin = hex2bin(AYUSHMAN_ENCRYPTION_KEY);
+    $plaintext = trim($cardId) . '|' . time() . '|' . bin2hex(random_bytes(4));
+
+    $iv = random_bytes(16);
+    $ciphertext = openssl_encrypt($plaintext, 'aes-256-cbc', $keyBin, OPENSSL_RAW_DATA, $iv);
+    if ($ciphertext === false) {
+        throw new RuntimeException('QR encryption failed: ' . openssl_error_string());
+    }
+
+    $hmacKey = hash_hmac('sha256', 'AYUSHMAN_QR_V2_HMAC_SALT', $keyBin, true);
+    $hmac16 = substr(hash_hmac('sha256', $iv . $ciphertext, $hmacKey, true), 0, 16);
+
+    $payload = $iv . $ciphertext . $hmac16;
+    $encoded = rtrim(strtr(base64_encode($payload), '+/', '-_'), '=');
+
+    return 'v2.' . $encoded;
+}
+
+/**
+ * Decrypt a v2 compact QR token or legacy SECURE-AYUSHMAN:v1 token.
+ * Returns associative array with at least 'card_id' (or 'app_no' for legacy), or null if invalid.
+ */
+function ayushman_decrypt_qr_token(string $token): ?array
+{
+    $token = trim($token);
+    if (strpos($token, 'v2.') === 0) {
+        $b64 = substr($token, 3);
+        $raw = base64_decode(strtr($b64, '-_', '+/'), true);
+        if ($raw === false || strlen($raw) < 48) { // 16 IV + min 16 cipher + 16 HMAC
+            return null;
+        }
+
+        $iv = substr($raw, 0, 16);
+        $hmac16 = substr($raw, -16);
+        $ciphertext = substr($raw, 16, -16);
+
+        $keyBin = hex2bin(AYUSHMAN_ENCRYPTION_KEY);
+        $hmacKey = hash_hmac('sha256', 'AYUSHMAN_QR_V2_HMAC_SALT', $keyBin, true);
+        $expectedHmac16 = substr(hash_hmac('sha256', $iv . $ciphertext, $hmacKey, true), 0, 16);
+
+        if (!hash_equals($hmac16, $expectedHmac16)) {
+            return null;
+        }
+
+        $decrypted = openssl_decrypt($ciphertext, 'aes-256-cbc', $keyBin, OPENSSL_RAW_DATA, $iv);
+        if ($decrypted === false) {
+            return null;
+        }
+
+        $parts = explode('|', $decrypted);
+        $cardId = strtoupper(trim($parts[0] ?? ''));
+        if (!preg_match('/^DHS-[A-F0-9]{4}(?:-[A-F0-9]{4}){2}$/', $cardId)) {
+            return null;
+        }
+
+        return [
+            'v' => 2,
+            'card_id' => $cardId,
+            '_timestamp' => isset($parts[1]) ? (int) $parts[1] : 0,
+        ];
+    }
+
+    return ayushman_decrypt_payload($token);
+}
+
+/**
  * Generate a unique public application number: AYUSH-YYYYMMDD-XXXX
  */
 function ayushman_generate_application_no(): string

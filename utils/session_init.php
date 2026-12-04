@@ -19,6 +19,9 @@ function ayushman_start_secure_session(): void
     ini_set('session.use_strict_mode', '1');
     ini_set('session.cookie_httponly', '1');
     ini_set('session.cookie_samesite', 'Lax');
+    if ((int) ini_get('session.gc_maxlifetime') < 3600) {
+        ini_set('session.gc_maxlifetime', '3600');
+    }
     if ($isHttps) {
         ini_set('session.cookie_secure', '1');
     }

@@ -76,8 +76,8 @@ if (strpos($rawInput, 'token=') !== false) {
     }
 }
 
-// Decrypt via cryptographic helper
-$decrypted = ayushman_decrypt_payload($token);
+// Decrypt via cryptographic helper (supports v2. compact tokens and legacy SECURE-AYUSHMAN:v1:)
+$decrypted = ayushman_decrypt_qr_token($token);
 
 if ($decrypted === null) {
     echo json_encode([
@@ -90,11 +90,24 @@ if ($decrypted === null) {
 
 // Query live DB record for document links and live status
 $appNo = $decrypted['app_no'] ?? '';
+$decryptedCardId = $decrypted['card_id'] ?? '';
 $dbRecord = null;
-if ($appNo && isset($pdo)) {
-    $stmt = $pdo->prepare("SELECT * FROM ayushman_applications WHERE application_no = ? LIMIT 1");
-    $stmt->execute([$appNo]);
-    $dbRecord = $stmt->fetch();
+if (isset($pdo)) {
+    if ($decryptedCardId !== '') {
+        $stmt = $pdo->prepare("SELECT * FROM ayushman_applications WHERE card_id = ? LIMIT 1");
+        $stmt->execute([$decryptedCardId]);
+        $dbRecord = $stmt->fetch();
+    } elseif ($appNo !== '') {
+        $stmt = $pdo->prepare("SELECT * FROM ayushman_applications WHERE application_no = ? LIMIT 1");
+        $stmt->execute([$appNo]);
+        $dbRecord = $stmt->fetch();
+    }
+}
+
+if ($dbRecord) {
+    $decrypted['app_no'] = $decrypted['app_no'] ?? $dbRecord['application_no'];
+    $decrypted['card_id'] = $decrypted['card_id'] ?? $dbRecord['card_id'];
+    $decrypted['aadhaar_last4'] = $decrypted['aadhaar_last4'] ?? $dbRecord['aadhaar_last4'];
 }
 
 echo json_encode([

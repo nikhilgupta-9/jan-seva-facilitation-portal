@@ -3,6 +3,7 @@
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/includes/ayushman_payment_schema.php';
 ayushman_ensure_payment_schema($pdo);
+$appBasePath = app_base_path();
 
 $appNo = trim($_GET['app_no'] ?? '');
 $record = null;
@@ -18,11 +19,15 @@ if (!empty($appNo) && isset($pdo)) {
 }
 
 if ($record && !$isAdmin && !$isPaymentPending) {
+    $cardIdUpper = strtoupper((string) $record['card_id']);
     $verifiedCardId = (string) ($_SESSION['ayushman_qr_verified_card_id'] ?? '');
     $verifiedUntil = (int) ($_SESSION['ayushman_qr_verified_until'] ?? 0);
-    if (!hash_equals((string) $record['card_id'], $verifiedCardId) || time() >= $verifiedUntil) {
+    if (!hash_equals($cardIdUpper, strtoupper($verifiedCardId)) || time() >= $verifiedUntil) {
         unset($_SESSION['ayushman_qr_verified_card_id'], $_SESSION['ayushman_qr_verified_until']);
-        header('Location: ' . BASE_URL . '/verify-id.php?id=' . urlencode($record['card_id']));
+        $redirectTarget = preg_match('/^DHS-[A-F0-9]{4}(?:-[A-F0-9]{4}){2}$/', $cardIdUpper)
+            ? $appBasePath . '/verify-id.php?token=' . urlencode(ayushman_encrypt_qr_token($cardIdUpper))
+            : $appBasePath . '/verify-id.php?id=' . urlencode($record['card_id']);
+        header('Location: ' . $redirectTarget);
         exit;
     }
 }
@@ -33,11 +38,21 @@ if ($record) {
 
 $page_title = $record ? 'Unified Digital Health ID - ' . $record['full_name'] : 'Digital Health Smart ID Search';
 
-// Build the public verification URL to embed in the QR code.
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://';
+// BASE_URL is a path prefix; the origin comes from the current site request.
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+$protocol = $isHttps ? 'https://' : 'http://';
 $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-$base = defined('BASE_URL') ? BASE_URL : '/id-card';
-$qrVerificationUrl = $protocol . $host . rtrim($base, '/') . '/verify-id.php?id=' . urlencode($record['card_id'] ?? '');
+$qrVerificationUrl = '';
+if ($record && !empty($record['card_id'])) {
+    $cardIdForQr = strtoupper(trim((string) $record['card_id']));
+    if (preg_match('/^DHS-[A-F0-9]{4}(?:-[A-F0-9]{4}){2}$/', $cardIdForQr)) {
+        $qrVerificationUrl = $protocol . $host . $appBasePath . '/verify-id.php?token=' . urlencode(ayushman_encrypt_qr_token($cardIdForQr));
+    } else {
+        $qrVerificationUrl = $protocol . $host . $appBasePath . '/verify-id.php?id=' . urlencode($record['card_id']);
+    }
+}
 
 // Format data fields for display
 if ($record) {
@@ -369,7 +384,7 @@ if ($isPaymentPending) {
     height: 92px;
     background: #ffffff;
     border-radius: 8px;
-    padding: 3px;
+    padding: 5px;
     border: 1.5px solid #00e5ff;
     box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
     display: flex;
@@ -615,7 +630,7 @@ if ($isPaymentPending) {
         width: 68px;
         height: 68px;
         border-radius: 4px;
-        padding: 2px;
+        padding: 3px;
     }
     .unified-schemes-grid {
         padding: 0 6px 6px;
@@ -1039,7 +1054,7 @@ if ($isPaymentPending) {
     .qr-code-white-card {
         width: 19mm !important;
         height: 19mm !important;
-        padding: 0.3mm !important;
+        padding: 0.7mm !important;
         box-shadow: none !important;
         border: 0.3pt solid #00e5ff !important;
         border-radius: 0.6mm !important;
@@ -1697,9 +1712,9 @@ if ($isPaymentPending) {
             <div style="display: flex; gap: 12px;">
               <i class="fas fa-shield-alt fa-2x" style="color: #00e5ff; flex-shrink: 0;"></i>
               <div>
-                <h5 style="margin: 0 0 6px; font-weight: 800; color: #00e5ff;">सुरक्षित एन्क्रिप्टेड क्यूआर तकनीक</h5>
+                <h5 style="margin: 0 0 6px; font-weight: 800; color: #00e5ff;">सुरक्षित एन्क्रिप्टेड क्यूआर एवं 30-मिनट सत्र सुरक्षा</h5>
                 <p style="margin: 0; font-size: 0.83rem; color: #bae6fd; line-height: 1.5;">
-                  इस स्मार्ट कार्ड का क्यूआर कोड <strong>AES-256-CBC</strong> एन्क्रिप्टेड है। किसी भी सामान्य स्कैनर से स्कैन करने पर व्यक्तिगत जानकारी नहीं दिखेगी। केवल अधिकृत एडमिन स्कैनर ही इसे डिक्रिप्ट कर सकता है।
+                  इस स्मार्ट कार्ड का क्यूआर कोड <strong>AES-256-CBC</strong> एन्क्रिप्टेड एवं URL-encoded है। किसी भी सामान्य मोबाइल/QR स्कैनर से स्कैन करने पर विवरण पेज सीधे खुलता है और <strong>30 मिनट के सुरक्षित सत्र (Session)</strong> के बाद स्वतः समाप्त हो जाता है।
                 </p>
                 <?php if ($isAdmin): ?>
                   <div style="margin-top: 12px;">
