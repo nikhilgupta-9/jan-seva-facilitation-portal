@@ -132,6 +132,7 @@
                         <i class="fas fa-landmark text-warning me-2"></i>Citizen Welfare
                     </h5>
                     <ul class="list-unstyled footer-links">
+                        <li><a href="<?= BASE_URL ?>/healthcare-services.php"><i class="fas fa-chevron-right me-2 text-warning small"></i>Hospital &amp; Health Services</a></li>
                         <li><a href="<?= BASE_URL ?>/all-scheme.php"><i class="fas fa-chevron-right me-2 text-warning small"></i>All Welfare Schemes</a></li>
                         <li><a href="<?= BASE_URL ?>/eligibility-checker.php"><i class="fas fa-chevron-right me-2 text-warning small"></i>Eligibility Checker</a></li>
                         <li><a href="<?= BASE_URL ?>/how-to-work.php"><i class="fas fa-chevron-right me-2 text-warning small"></i>How It Works Guide</a></li>

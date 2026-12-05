@@ -132,8 +132,8 @@ include __DIR__ . '/includes/header.php';
 <style>
 /* Detail Hero with Clean Civic Gradient & Background Pattern */
 .service-detail-hero {
-    background: linear-gradient(120deg, rgba(248, 250, 252, 0.94) 0%, rgba(241, 245, 249, 0.92) 100%), url('image/barr.png');
-    background-position: center;
+    background: linear-gradient(120deg, rgba(248, 250, 252, 0.80) 0%, rgba(241, 245, 249, 0.50) 55%, rgba(241, 245, 249, 0.25) 100%), url('<?= BASE_URL ?>/image/barr.png');
+    background-position: center 30%;
     background-size: cover;
     border-bottom: 1px solid #e2e8f0;
     padding: 28px 0 38px;

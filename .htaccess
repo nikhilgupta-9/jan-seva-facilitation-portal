@@ -35,6 +35,7 @@ ErrorDocument 404 /404.php
     RewriteRule ^ayushman-helpdesk/?$ ayushman-helpdesk.php [L,QSA]
     RewriteRule ^ayushman-card/?$ ayushman-card.php [L,QSA]
     RewriteRule ^verify-id/?$ verify-id.php [L,QSA]
+    RewriteRule ^healthcare-services/?$ healthcare-services.php [L,QSA]
 
     # SEO-friendly scheme detail URL: /scheme/<slug> -> scheme_details.php?slug=<slug>
     RewriteRule ^scheme/([a-zA-Z0-9-]+)/?$ scheme_details.php?slug=$1 [L,QSA]

@@ -117,7 +117,7 @@ $activeNav = $activeNav ?? '';
                     <img src="<?= BASE_URL ?>/img/logo.png" alt="<?= htmlspecialchars(APP_NAME) ?>" style="height: 56px; width: auto; max-width: 170px; object-fit: contain; display: block;">
                 </div>
             </a>
-            <button type="button" class="navbar-toggler custom-hamburger me-4" data-bs-togg le="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
+            <button type="button" class="navbar-toggler custom-hamburger me-4" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="hamburger-bar"></span>
                 <span class="hamburger-bar"></span>
                 <span class="hamburger-bar"></span>
@@ -218,6 +218,11 @@ $activeNav = $activeNav ?? '';
                     <!-- Ayushman Help Desk (Special Initiative) -->
                     <a href="<?= BASE_URL ?>/ayushman-helpdesk.php" class="nav-item nav-link <?= ($activeNav === 'ayushman') ? 'active' : '' ?>" style="color: #e26a01;; font-weight: 700;">
                         <i class="fas fa-hand-holding-medical me-1"></i> Ayushman Help Desk <span class="badge bg-success" style="font-size: 0.65rem;">NEW</span>
+                    </a>
+
+                    <!-- Hospital, Health Professional, Patient & School Health Portal -->
+                    <a href="<?= BASE_URL ?>/healthcare-services.php" class="nav-item nav-link <?= ($activeNav === 'healthcare') ? 'active' : '' ?>">
+                        <i class="fas fa-hospital-user me-1 text-primary"></i> Hospital &amp; Health
                     </a>
 
                     <!-- 3. Schemes & Benefits -->

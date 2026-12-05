@@ -13,7 +13,7 @@ include __DIR__ . '/includes/header.php';
 ?>
 
 <!-- Breadcrumbs & Hero with Background Image Pattern (Strict Light Theme) -->
-<section class="detail-hero" style="background: linear-gradient(120deg, rgba(248, 250, 252, 0.94) 0%, rgba(241, 245, 249, 0.92) 100%), url('image/barr.png'); background-position: center; background-size: cover; border-bottom: 1px solid #e2e8f0; padding: 28px 0 40px;">
+<section class="detail-hero" style="background: linear-gradient(120deg, rgba(248, 250, 252, 0.78) 0%, rgba(241, 245, 249, 0.48) 55%, rgba(241, 245, 249, 0.25) 100%), url('<?= BASE_URL ?>/image/barr.png'); background-position: center 30%; background-size: cover; border-bottom: 1px solid #e2e8f0; padding: 28px 0 40px;">
     <div class="container">
         <div aria-label="breadcrumb">
             <ol class="breadcrumb detail-breadcrumb" style="margin-bottom: 14px;">
