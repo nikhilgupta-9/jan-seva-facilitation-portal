@@ -29,11 +29,11 @@ $activeNav = $activeNav ?? '';
     <link rel="apple-touch-icon" sizes="180x180" href="<?= BASE_URL ?>/img/apple-touch-icon.png?v=2">
     <link rel="shortcut icon" type="image/x-icon" href="<?= BASE_URL ?>/img/favicon.ico?v=2">
 
-    <!-- Google Web Fonts -->
+    <!-- Google Web Fonts (Clean Institutional Sans + Devanagari) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Comic+Relief:wght@400;700&family=Open+Sans:wght@400;600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
 
     <!-- Icon Font Stylesheet -->
@@ -51,6 +51,7 @@ $activeNav = $activeNav ?? '';
     <!-- Template Stylesheet -->
     <link href="<?= BASE_URL ?>/css/style.css?v=<?= @filemtime(dirname(__DIR__) . '/css/style.css') ?: time() ?>" rel="stylesheet">
     <link href="<?= BASE_URL ?>/css/new-style.css?v=<?= @filemtime(dirname(__DIR__) . '/css/new-style.css') ?: time() ?>" rel="stylesheet">
+    <link href="<?= BASE_URL ?>/css/theme-upgrade.css?v=<?= @filemtime(dirname(__DIR__) . '/css/theme-upgrade.css') ?: time() ?>" rel="stylesheet">
 
     <!-- Razorpay Checkout & html2canvas for card generation backend -->
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -114,7 +115,7 @@ $activeNav = $activeNav ?? '';
         <nav class="navbar navbar-expand-lg navbar-dark">
             <a href="<?= BASE_URL ?>/index.php" class="navbar-brand ms-3 ms-lg-0 d-flex d-lg-none align-items-center text-decoration-none py-1">
                 <div class="d-inline-flex align-items-center">
-                    <img src="<?= BASE_URL ?>/img/logo.png" alt="<?= htmlspecialchars(APP_NAME) ?>" style="height: 56px; width: auto; max-width: 170px; object-fit: contain; display: block;">
+                    <img src="<?= BASE_URL ?>/img/logo.png" alt="<?= htmlspecialchars(APP_NAME) ?>" style="height: 48px; width: auto; max-width: 170px; object-fit: contain; display: block;">
                 </div>
             </a>
             <button type="button" class="navbar-toggler custom-hamburger me-4" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
@@ -126,7 +127,7 @@ $activeNav = $activeNav ?? '';
             <div class="collapse navbar-collapse" id="navbarCollapse">
                 <div class="navbar-nav mx-auto p-4 p-lg-0 align-items-lg-center">
                     <!-- 1. Home -->
-                    <a href="<?= BASE_URL ?>/index.php" class="nav-item nav-link <?= ($activeNav === 'home') ? 'active' : '' ?>">Home</a>
+                    <a href="<?= BASE_URL ?>/index.php" class="nav-item nav-link <?= ($activeNav === 'home') ? 'active' : '' ?>"<?= ($activeNav === 'home') ? ' aria-current="page"' : '' ?>>Home</a>
 
                     <!-- 2. Corporate Citizen Services Dropdown -->
                     <div class="nav-item dropdown">
@@ -216,20 +217,20 @@ $activeNav = $activeNav ?? '';
                     </div>
 
                     <!-- Ayushman Help Desk (Special Initiative) -->
-                    <a href="<?= BASE_URL ?>/ayushman-helpdesk.php" class="nav-item nav-link <?= ($activeNav === 'ayushman') ? 'active' : '' ?>" style="color: #e26a01;; font-weight: 700;">
-                        <i class="fas fa-hand-holding-medical me-1"></i> Ayushman Help Desk <span class="badge bg-success" style="font-size: 0.65rem;">NEW</span>
+                    <a href="<?= BASE_URL ?>/ayushman-helpdesk.php" class="nav-item nav-link nav-link-ayushman <?= ($activeNav === 'ayushman') ? 'active' : '' ?>"<?= ($activeNav === 'ayushman') ? ' aria-current="page"' : '' ?>>
+                        <i class="fas fa-hand-holding-medical me-1"></i> Ayushman Help Desk <span class="badge bg-success ms-1" style="font-size: 0.62rem;">NEW</span>
                     </a>
 
                     <!-- Hospital, Health Professional, Patient & School Health Portal -->
-                    <a href="<?= BASE_URL ?>/healthcare-services.php" class="nav-item nav-link <?= ($activeNav === 'healthcare') ? 'active' : '' ?>">
+                    <a href="<?= BASE_URL ?>/healthcare-services.php" class="nav-item nav-link <?= ($activeNav === 'healthcare') ? 'active' : '' ?>"<?= ($activeNav === 'healthcare') ? ' aria-current="page"' : '' ?>>
                         <i class="fas fa-hospital-user me-1 text-primary"></i> Hospital &amp; Health
                     </a>
 
                     <!-- 3. Schemes & Benefits -->
-                    <a href="<?= BASE_URL ?>/all-scheme.php" class="nav-item nav-link <?= ($activeNav === 'schemes') ? 'active' : '' ?>">Schemes &amp; Benefits</a>
+                    <a href="<?= BASE_URL ?>/all-scheme.php" class="nav-item nav-link <?= ($activeNav === 'schemes') ? 'active' : '' ?>"<?= ($activeNav === 'schemes') ? ' aria-current="page"' : '' ?>>Schemes &amp; Benefits</a>
 
                     <!-- 4. Track Status (Highlighted) -->
-                    <a href="<?= BASE_URL ?>/track-status.php" class="nav-item nav-link nav-link-track <?= ($activeNav === 'track') ? 'active' : '' ?>">
+                    <a href="<?= BASE_URL ?>/track-status.php" class="nav-item nav-link nav-link-track <?= ($activeNav === 'track') ? 'active' : '' ?>"<?= ($activeNav === 'track') ? ' aria-current="page"' : '' ?>>
                         <i class="fas fa-search-location me-1 text-warning"></i> Track Status
                     </a>
 
@@ -279,7 +280,7 @@ $activeNav = $activeNav ?? '';
                     </div>
 
                     <!-- 6. Contact Us -->
-                    <a href="<?= BASE_URL ?>/contact.php" class="nav-item nav-link <?= ($activeNav === 'contact') ? 'active' : '' ?>">Contact Us</a>
+                    <a href="<?= BASE_URL ?>/contact.php" class="nav-item nav-link <?= ($activeNav === 'contact') ? 'active' : '' ?>"<?= ($activeNav === 'contact') ? ' aria-current="page"' : '' ?>>Contact Us</a>
                 </div>
             </div>
         </nav>

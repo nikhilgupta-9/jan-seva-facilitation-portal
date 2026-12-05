@@ -153,6 +153,7 @@
                         <li><a href="https://india.gov.in" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt me-2 text-warning small"></i>National Portal of India</a></li>
                         <li><a href="https://digilocker.gov.in" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt me-2 text-warning small"></i>DigiLocker Platform</a></li>
                         <li><a href="https://mygov.in" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt me-2 text-warning small"></i>MyGov Citizen Portal</a></li>
+                        <li><a href="https://abdm.gov.in" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt me-2 text-warning small"></i>Ayushman Bharat Digital Mission</a></li>
                         <li><a href="https://nha.gov.in" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt me-2 text-warning small"></i>National Health Authority (NHA)</a></li>
                         <li><a href="https://eshram.gov.in" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt me-2 text-warning small"></i>Ministry of Labour (e-Shram)</a></li>
                         <li><a href="https://myaadhaar.uidai.gov.in" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt me-2 text-warning small"></i>UIDAI (myAadhaar Portal)</a></li>
@@ -165,17 +166,17 @@
                 </div>
             </div>
 
-            <!-- Mandatory Non-Governmental Facilitator Compliance Notice -->
-            <!-- <div class="row mt-4 pt-3 border-top border-secondary">
+            <!-- Transparent Facilitator Compliance Notice -->
+            <div class="row mt-4 pt-3 border-top border-secondary">
                 <div class="col-12">
-                    <div class="p-3 rounded" style="background: rgba(255, 193, 7, 0.08); border-left: 4px solid #ffc107;">
+                    <div class="compliance-notice-box">
                         <p class="mb-0 text-white-50 small" style="line-height: 1.6;">
-                            <strong class="text-warning"><i class="fas fa-balance-scale me-1"></i> Statutory Compliance Disclaimer:</strong>
+                            <strong class="text-warning"><i class="fas fa-balance-scale me-1"></i> Transparency &amp; Compliance Notice:</strong>
                             <?= htmlspecialchars(LEGAL_DISCLAIMER) ?>
                         </p>
                     </div>
                 </div>
-            </div> -->
+            </div>
         </div>
     </footer>
     <!-- Main Civic Footer End -->

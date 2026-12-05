@@ -201,6 +201,50 @@ include __DIR__ . '/includes/header.php';
     </section>
     <!-- Notice Board End -->
 
+    <!-- Digital Health & Citizen Trust Strip (ABDM-inspired quick pillars) -->
+    <section class="abdm-trust-strip" aria-label="Portal Core Pillars">
+        <div class="container">
+            <div class="abdm-trust-grid">
+                <a href="<?= BASE_URL ?>/ayushman-helpdesk.php" class="abdm-trust-card">
+                    <div class="abdm-trust-icon" style="background: #fff7ed; color: #c25700;">
+                        <i class="fas fa-hand-holding-medical"></i>
+                    </div>
+                    <div>
+                        <h3>Ayushman Smart ID Desk</h3>
+                        <p>AES-256 Encrypted Health ID &amp; 30-Min Session QR Verification</p>
+                    </div>
+                </a>
+                <a href="<?= BASE_URL ?>/healthcare-services.php" class="abdm-trust-card">
+                    <div class="abdm-trust-icon" style="background: #e0f2fe; color: #0369a1;">
+                        <i class="fas fa-hospital-user"></i>
+                    </div>
+                    <div>
+                        <h3>Hospital, HPR &amp; Telemedicine</h3>
+                        <p>Doctor HPR, Online Booking, NABH &amp; Smart School Health</p>
+                    </div>
+                </a>
+                <a href="<?= BASE_URL ?>/service.php" class="abdm-trust-card">
+                    <div class="abdm-trust-icon" style="background: #dcfce7; color: #15803d;">
+                        <i class="fas fa-id-card"></i>
+                    </div>
+                    <div>
+                        <h3>Instant Digital Passes</h3>
+                        <p>ABHA, APAAR Student ID, e-Shram &amp; Voter Verification</p>
+                    </div>
+                </a>
+                <a href="<?= BASE_URL ?>/eligibility-checker.php" class="abdm-trust-card">
+                    <div class="abdm-trust-icon" style="background: #ede9fe; color: #6d28d9;">
+                        <i class="fas fa-clipboard-check"></i>
+                    </div>
+                    <div>
+                        <h3>Transparent &amp; Verified</h3>
+                        <p>20+ Welfare Schemes, Eligibility Check &amp; Direct Portal Links</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </section>
+
     
 
     
@@ -280,35 +324,33 @@ include __DIR__ . '/includes/header.php';
             <div class="row g-5">
                 <div class="col-xl-9">
                     <div class="wow fadeIn" data-wow-delay="0.1s">
-                        <h5 class="mb-3" style="color: orange;"><i class="fa fa-leaf me-2"></i>About Us</h5>
-                        <h1 class="display-5 mb-5" style="color: white;">Empowering Citizens, Enabling a Better Future</h1>
+                        <h5 class="mb-3" style="color: #fcd34d; font-weight: 700;"><i class="fas fa-shield-alt me-2"></i>About Our Platform</h5>
+                        <h2 class="display-5 mb-4 fw-bold" style="color: #ffffff;">Empowering Citizens with Trusted Digital Health &amp; Civic Access</h2>
                     </div>
-                    <div class="row g-5">
+                    <div class="row g-4">
                         <div class="col-lg-4">
                             <div class="position-relative h-100 wow fadeIn" data-wow-delay="0.1s">
-                                <img class="img-fluid rounded w-100 h-100" style="object-fit: cover;"
+                                <img class="img-fluid rounded-3 w-100 h-100 shadow" style="object-fit: cover;"
                                     src="image/about-us-1.png" alt="Empowering Citizens">
                             </div>
                         </div>
                         <div class="col-lg-8">
-                            <h4 class="lh-base mb-4 wow fadeIn" style="color: white;" data-wow-delay="0.1s">We help
-                                citizens discover government schemes and access important public services with ease</h4>
-                            <p class="mb-4 wow fadeIn text-light" data-wow-delay="0.2s">Our platform brings together scheme
-                                information, eligibility criteria, required documents and application procedures.</p>
+                            <h4 class="lh-base mb-3 wow fadeIn fw-semibold" style="color: #e0f2fe;" data-wow-delay="0.1s">We help citizens discover government schemes, verify eligibility, and access digital health facilitation cleanly</h4>
+                            <p class="mb-4 wow fadeIn text-light opacity-75" data-wow-delay="0.2s">Under Rejuvenate Digital Health, our platform connects citizens, healthcare professionals, and hospitals with verified guidance, encrypted smart ID cards, and transparent official portal links.</p>
                             <div class="about-items-2 bg-light rounded">
                                 <div class="row g-0">
                                     <div class="col-md-6 wow fadeIn" data-wow-delay="0.3s">
-                                        <div class="h-100 p-5 border-end border-bottom">
-                                            <i class="fa fa-seedling fa-3x text-primary mb-3"></i>
-                                            <h5>Easy Access to Schemes</h5>
-                                            <span>Comprehensive access to state and central digital schemes.</span>
+                                        <div class="h-100 p-4 p-lg-5 border-end border-bottom">
+                                            <i class="fas fa-id-card-alt fa-2x text-primary mb-3"></i>
+                                            <h5 class="fw-bold">Verified Digital Facilitation</h5>
+                                            <span class="text-secondary small">Encrypted QR smart cards, eligibility checks, and step-by-step guidance.</span>
                                         </div>
                                     </div>
                                     <div class="col-md-6 wow fadeIn" data-wow-delay="0.4s">
-                                        <div class="h-100 p-5">
-                                            <i class="fa fa-leaf fa-3x text-primary mb-3"></i>
-                                            <h5>Trusted Official Resources</h5>
-                                            <span>Direct official portal integration and document eligibility checks.</span>
+                                        <div class="h-100 p-4 p-lg-5">
+                                            <i class="fas fa-lock fa-2x text-success mb-3"></i>
+                                            <h5 class="fw-bold">Privacy &amp; Official Portals</h5>
+                                            <span class="text-secondary small">Zero unnecessary biometric retention with direct links to official portals.</span>
                                         </div>
                                     </div>
                                 </div>
@@ -482,42 +524,41 @@ include __DIR__ . '/includes/header.php';
                         </div>
                         <div class="col-lg-8">
                             <div class="wow fadeIn" data-wow-delay="0.1s">
-                                <h5 class="mb-3"><i class="fa fa-leaf text-primary me-2"></i>Features</h5>
-                                <h1 class="display-5 mb-5">Why Choose Our Services</h1>
+                                <h5 class="mb-2 text-primary fw-bold"><i class="fas fa-shield-alt me-2"></i>Trust &amp; Quality Standards</h5>
+                                <h2 class="display-5 mb-4 fw-bold">Why Citizens Trust Our Portal</h2>
                             </div>
-                            <p class="mb-4 fadeIn" data-wow-delay="0.2s">Get trusted guidance and easy application
-                                support to access government schemes and citizen services.</p>
-                            <div class="row g-4">
+                            <p class="mb-4 fadeIn text-secondary" data-wow-delay="0.2s">Built for clarity, privacy, and speed — get reliable guidance, transparent fee disclosures, and encrypted digital health card facilitation.</p>
+                            <div class="row g-3 g-md-4">
                                 <div class="col-md-6 wow fadeIn" data-wow-delay="0.3s">
-                                    <div class="d-flex align-items-center bg-light rounded h-100 p-4">
-                                        <div class="flex-shrink-0 btn-lg-square rounded bg-primary text-dark me-3">
-                                            <i class="fa-solid fa-file-circle-check text-light fs-4"></i>
+                                    <div class="d-flex align-items-center feature-tile-card h-100 p-3 p-md-4">
+                                        <div class="flex-shrink-0 btn-lg-square rounded bg-primary text-white me-3">
+                                            <i class="fa-solid fa-file-circle-check text-white fs-4"></i>
                                         </div>
-                                        <h5 class="lh-base mb-0">Easy Application Process</h5>
+                                        <h5 class="lh-base mb-0 fs-6 fw-bold">Clear Guided Process</h5>
                                     </div>
                                 </div>
                                 <div class="col-md-6 wow fadeIn" data-wow-delay="0.4s">
-                                    <div class="d-flex align-items-center bg-light rounded h-100 p-4">
-                                        <div class="flex-shrink-0 btn-lg-square rounded bg-primary text-dark me-3">
-                                            <i class="fa-solid fa-user-tie text-light fs-4"></i>
+                                    <div class="d-flex align-items-center feature-tile-card h-100 p-3 p-md-4">
+                                        <div class="flex-shrink-0 btn-lg-square rounded bg-primary text-white me-3">
+                                            <i class="fa-solid fa-lock text-white fs-4"></i>
                                         </div>
-                                        <h5 class="lh-base mb-0">Expert Assistance</h5>
+                                        <h5 class="lh-base mb-0 fs-6 fw-bold">256-Bit Encrypted QR</h5>
                                     </div>
                                 </div>
                                 <div class="col-md-6 wow fadeIn" data-wow-delay="0.5s">
-                                    <div class="d-flex align-items-center bg-light rounded h-100 p-4">
-                                        <div class="flex-shrink-0 btn-lg-square rounded bg-primary text-dark me-3">
-                                            <i class="fa-solid fa-circle-check text-light fs-4"></i>
+                                    <div class="d-flex align-items-center feature-tile-card h-100 p-3 p-md-4">
+                                        <div class="flex-shrink-0 btn-lg-square rounded bg-primary text-white me-3">
+                                            <i class="fa-solid fa-circle-check text-white fs-4"></i>
                                         </div>
-                                        <h5 class="lh-base mb-0">Reliable Information</h5>
+                                        <h5 class="lh-base mb-0 fs-6 fw-bold">Transparent Fee &amp; Links</h5>
                                     </div>
                                 </div>
                                 <div class="col-md-6 wow fadeIn" data-wow-delay="0.6s">
-                                    <div class="d-flex align-items-center bg-light rounded h-100 p-4">
-                                        <div class="flex-shrink-0 btn-lg-square rounded bg-primary text-dark me-3">
-                                            <i class="fa-solid fa-handshake-angle fs-4 text-light"></i>
+                                    <div class="d-flex align-items-center feature-tile-card h-100 p-3 p-md-4">
+                                        <div class="flex-shrink-0 btn-lg-square rounded bg-primary text-white me-3">
+                                            <i class="fa-solid fa-headset fs-4 text-white"></i>
                                         </div>
-                                        <h5 class="lh-base mb-0">Citizen-Focused Services</h5>
+                                        <h5 class="lh-base mb-0 fs-6 fw-bold">Dedicated Citizen Support</h5>
                                     </div>
                                 </div>
                             </div>
