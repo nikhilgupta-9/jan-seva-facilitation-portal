@@ -91,7 +91,7 @@ if ($record) {
     $rationId = !empty($record['ration_card_no']) ? $record['ration_card_no'] : ('9876 5432 ' . substr($record['mobile'] ?? '1010', -4));
 
     // Photo URL
-    $photoUrl = !empty($record['photo_url']) ? BASE_URL . '/' . htmlspecialchars($record['photo_url']) : BASE_URL . '/images/tuser1.jpg';
+    $photoUrl = !empty($record['photo_url']) ? BASE_URL . '/' . htmlspecialchars($record['photo_url']) : '';
 
     // Full Address
     $addrParts = array_filter([$record['address'], $record['district'], $record['state'], $record['pincode']]);
@@ -310,6 +310,16 @@ if ($isPaymentPending) {
     height: 100%;
     object-fit: cover;
     display: block;
+}
+.profile-photo-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e2e8f0;
+    color: #94a3b8;
+    font-size: 2rem;
 }
 
 .profile-details-box {
@@ -1429,7 +1439,12 @@ if ($isPaymentPending) {
                 <!-- 2. Profile & Biometric Section -->
                 <div class="unified-profile-section">
                   <div class="profile-photo-box">
-                    <img src="<?php echo $photoUrl; ?>" alt="Citizen Photo" onerror="this.onerror=null;this.src='<?php echo BASE_URL; ?>/images/tuser1.jpg';">
+                    <?php if ($photoUrl !== ''): ?>
+                    <img src="<?php echo $photoUrl; ?>" alt="Citizen Photo" onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex';">
+                    <span class="profile-photo-fallback" style="display:none;"><i class="fas fa-user"></i></span>
+                    <?php else: ?>
+                    <span class="profile-photo-fallback"><i class="fas fa-user"></i></span>
+                    <?php endif; ?>
                   </div>
                   
                   <div class="profile-details-box">

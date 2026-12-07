@@ -140,6 +140,65 @@ function ayh_admin_redirect_url(): string
     return 'Razorpay confirmed payment. Application marked paid and card generated.';
   }
 
+  function ayh_mark_payment_paid_manually(PDO $pdo, int $appId, string $reference, string $adminUser): string
+  {
+    if ($reference === '') {
+      throw new RuntimeException('A reference note (cash receipt no., UPI ref, etc.) is required to mark payment manually.');
+    }
+
+    try {
+      $pdo->beginTransaction();
+      $applicationQuery = $pdo->prepare('SELECT * FROM ayushman_applications WHERE id = ? LIMIT 1 FOR UPDATE');
+      $applicationQuery->execute([$appId]);
+      $application = $applicationQuery->fetch(PDO::FETCH_ASSOC);
+      if (!$application) {
+        throw new RuntimeException('Application was not found.');
+      }
+      if ($application['payment_status'] === 'paid') {
+        $pdo->commit();
+        return 'Payment is already marked as paid.';
+      }
+      if ($application['payment_status'] !== 'pending') {
+        throw new RuntimeException('This application is not awaiting payment.');
+      }
+
+      $cardId = ayushman_generate_card_id();
+      $qrToken = ayushman_encrypt_payload([
+        'v' => 1,
+        'app_no' => $application['application_no'],
+        'card_id' => $cardId,
+        'aadhaar_last4' => $application['aadhaar_last4'] ?? '',
+      ]);
+      $manualPaymentId = 'MANUAL-' . date('Ymd-His') . '-' . preg_replace('/[^A-Za-z0-9]/', '', $adminUser);
+      $noteLine = '[' . date('Y-m-d H:i') . '] Payment manually marked PAID by ' . $adminUser . '. Reference: ' . $reference;
+      $existingNotes = trim((string) ($application['admin_notes'] ?? ''));
+      $updatedNotes = $existingNotes === '' ? $noteLine : $existingNotes . "\n" . $noteLine;
+
+      $update = $pdo->prepare("UPDATE ayushman_applications
+                   SET card_id = ?, encrypted_qr_token = ?, status = 'submitted',
+                     payment_status = 'paid', payment_id = ?, admin_notes = ?
+                   WHERE id = ? AND payment_status = 'pending'");
+      $update->execute([$cardId, $qrToken, $manualPaymentId, $updatedNotes, $appId]);
+      if ($update->rowCount() !== 1) {
+        throw new RuntimeException('Application payment state changed during update.');
+      }
+      $pdo->commit();
+    } catch (Throwable $error) {
+      if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+      }
+      throw $error;
+    }
+
+    if (function_exists('exec')) {
+      $cronScript = dirname(__DIR__) . '/cron/send_ayushman_emails.php';
+      $phpBin = is_file('/Applications/XAMPP/xamppfiles/bin/php') ? '/Applications/XAMPP/xamppfiles/bin/php' : 'php';
+      @exec(escapeshellcmd($phpBin) . ' ' . escapeshellarg($cronScript) . ' > /dev/null 2>&1 &');
+    }
+
+    return 'Application marked as paid manually and card generated.';
+  }
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $returnUrl = ayh_admin_redirect_url();
     $csrfToken = $_POST['csrf_token'] ?? '';
@@ -168,6 +227,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           set_flash('success', ayh_sync_razorpay_payment($pdo, $appId));
         } catch (Throwable $error) {
           error_log('Ayushman admin payment synchronization failed: ' . $error->getMessage());
+          set_flash('error', $error->getMessage());
+        }
+      } elseif ($appId > 0 && $action === 'manual_mark_paid') {
+        $manualReference = trim(is_string($_POST['manual_payment_reference'] ?? null) ? $_POST['manual_payment_reference'] : '');
+        try {
+          set_flash('success', ayh_mark_payment_paid_manually($pdo, $appId, $manualReference, $admin_user));
+        } catch (Throwable $error) {
+          error_log('Ayushman admin manual payment marking failed: ' . $error->getMessage());
           set_flash('error', $error->getMessage());
         }
     } elseif ($appId > 0 && $action === 'delete_application') {
@@ -623,8 +690,14 @@ main.admin-main {
               </td>
               <td data-label="नागरिक">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                  <img src="<?php echo !empty($row['photo_url']) ? BASE_URL . '/' . htmlspecialchars($row['photo_url']) : BASE_URL . '/images/tuser1.jpg'; ?>"
+                  <?php if (!empty($row['photo_url'])): ?>
+                  <img src="<?php echo BASE_URL . '/' . htmlspecialchars($row['photo_url']); ?>"
                        alt="Photo" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid #cbd5e1; flex-shrink: 0;">
+                  <?php else: ?>
+                  <span style="width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid #cbd5e1; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #f1f5f9; color: #94a3b8;" title="No photo uploaded">
+                    <i class="fas fa-user"></i>
+                  </span>
+                  <?php endif; ?>
                   <div>
                     <div style="font-weight: 700; color: #0f172a;"><?php echo htmlspecialchars($row['full_name']); ?></div>
                     <div style="font-size: 0.76rem; color: #64748b;">
@@ -743,6 +816,19 @@ main.admin-main {
                   <input type="hidden" name="return_page" value="<?php echo $page; ?>">
                   <button type="submit" class="btn btn-warning btn-xs" title="Razorpay से भुगतान की पुष्टि करें" aria-label="Razorpay से भुगतान की पुष्टि करें">
                     <i class="fas fa-sync-alt"></i>
+                  </button>
+                </form>
+                <form method="POST" action="" class="ayh-manual-paid-form" style="display: inline-block; margin-left: 4px;"
+                      onsubmit="var ref = prompt('भुगतान संदर्भ दर्ज करें (नकद रसीद नं., UPI रेफ, आदि) / Enter payment reference (cash receipt no., UPI ref, etc.):'); if (!ref || !ref.trim()) { return false; } if (!confirm('पुष्टि करें: आवेदन को मैन्युअल रूप से PAID चिह्नित करें? (Razorpay से सत्यापित नहीं)')) { return false; } this.querySelector('input[name=manual_payment_reference]').value = ref.trim(); return true;">
+                  <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                  <input type="hidden" name="action" value="manual_mark_paid">
+                  <input type="hidden" name="app_id" value="<?php echo (int) $row['id']; ?>">
+                  <input type="hidden" name="manual_payment_reference" value="">
+                  <input type="hidden" name="return_search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>">
+                  <input type="hidden" name="return_status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+                  <input type="hidden" name="return_page" value="<?php echo $page; ?>">
+                  <button type="submit" class="btn btn-success btn-xs" title="भुगतान मैन्युअल रूप से PAID चिह्नित करें" aria-label="भुगतान मैन्युअल रूप से PAID चिह्नित करें">
+                    <i class="fas fa-rupee-sign"></i>
                   </button>
                 </form>
                 <?php endif; ?>
