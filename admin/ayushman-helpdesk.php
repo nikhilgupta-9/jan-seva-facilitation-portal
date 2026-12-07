@@ -30,6 +30,116 @@ function ayh_admin_redirect_url(): string
     return BASE_URL . '/admin/ayushman-helpdesk.php' . ($query ? '?' . http_build_query($query) : '');
 }
 
+  function ayh_sync_razorpay_payment(PDO $pdo, int $appId): string
+  {
+    if (RAZORPAY_KEY_ID === '' || RAZORPAY_KEY_SECRET === '' || !function_exists('curl_init')) {
+      throw new RuntimeException('Razorpay payment verification is not configured.');
+    }
+
+    try {
+      $pdo->beginTransaction();
+      $applicationQuery = $pdo->prepare('SELECT * FROM ayushman_applications WHERE id = ? LIMIT 1 FOR UPDATE');
+      $applicationQuery->execute([$appId]);
+      $application = $applicationQuery->fetch(PDO::FETCH_ASSOC);
+      if (!$application || empty($application['razorpay_order_id'])) {
+        throw new RuntimeException('Application or Razorpay order was not found.');
+      }
+      if ($application['payment_status'] === 'paid') {
+        $pdo->commit();
+        return 'Payment is already marked as paid.';
+      }
+      if ($application['payment_status'] !== 'pending') {
+        throw new RuntimeException('This application is not awaiting payment.');
+      }
+
+      $orderId = (string) $application['razorpay_order_id'];
+      $paymentsUrl = 'https://api.razorpay.com/v1/orders/' . rawurlencode($orderId) . '/payments';
+      $payments = [];
+      $skip = 0;
+      do {
+        $request = curl_init($paymentsUrl . '?count=100&skip=' . $skip);
+        curl_setopt_array($request, [
+          CURLOPT_RETURNTRANSFER => true,
+          CURLOPT_CONNECTTIMEOUT => 5,
+          CURLOPT_TIMEOUT => 15,
+          CURLOPT_USERPWD => RAZORPAY_KEY_ID . ':' . RAZORPAY_KEY_SECRET,
+          CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        ]);
+        $response = curl_exec($request);
+        $httpStatus = (int) curl_getinfo($request, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($request);
+        curl_close($request);
+
+        $paymentList = is_string($response) ? json_decode($response, true) : null;
+        if ($httpStatus !== 200 || !is_array($paymentList) || !is_array($paymentList['items'] ?? null)) {
+          error_log('Ayushman admin payment sync lookup failed: ' . ($curlError ?: 'HTTP ' . $httpStatus));
+          throw new RuntimeException('Razorpay could not confirm this payment. Please retry shortly.');
+        }
+
+        $pagePayments = $paymentList['items'];
+        $payments = array_merge($payments, $pagePayments);
+        $pageCount = count($pagePayments);
+        $skip += $pageCount;
+      } while ($pageCount === 100);
+
+      $matchingPayments = array_values(array_filter($payments, static function ($payment) use ($orderId): bool {
+        return is_array($payment)
+          && ($payment['order_id'] ?? '') === $orderId
+          && (int) ($payment['amount'] ?? 0) === (int) (AYUSHMAN_HELPDESK_FEE * 100)
+          && ($payment['currency'] ?? '') === 'INR';
+      }));
+
+      $paymentId = '';
+      $hasAuthorizedPayment = false;
+      foreach ($matchingPayments as $payment) {
+        if (($payment['status'] ?? '') === 'captured' && !empty($payment['id'])) {
+          $paymentId = (string) $payment['id'];
+          break;
+        }
+        if (($payment['status'] ?? '') === 'authorized') {
+          $hasAuthorizedPayment = true;
+        }
+      }
+
+      if ($paymentId === '') {
+        if ($hasAuthorizedPayment) {
+          throw new RuntimeException('Razorpay shows this payment as authorized, not captured. Do not pay again; retry sync shortly or contact support.');
+        }
+        throw new RuntimeException('Razorpay has not confirmed a captured ₹350 payment for this application.');
+      }
+
+      $cardId = ayushman_generate_card_id();
+      $qrToken = ayushman_encrypt_payload([
+        'v' => 1,
+        'app_no' => $application['application_no'],
+        'card_id' => $cardId,
+        'aadhaar_last4' => $application['aadhaar_last4'] ?? '',
+      ]);
+      $update = $pdo->prepare("UPDATE ayushman_applications
+                   SET card_id = ?, encrypted_qr_token = ?, status = 'submitted',
+                     payment_status = 'paid', payment_id = ?
+                   WHERE id = ? AND payment_status = 'pending'");
+      $update->execute([$cardId, $qrToken, $paymentId, $appId]);
+      if ($update->rowCount() !== 1) {
+        throw new RuntimeException('Application payment state changed during synchronization.');
+      }
+      $pdo->commit();
+    } catch (Throwable $error) {
+      if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+      }
+      throw $error;
+    }
+
+    if (function_exists('exec')) {
+      $cronScript = dirname(__DIR__) . '/cron/send_ayushman_emails.php';
+      $phpBin = is_file('/Applications/XAMPP/xamppfiles/bin/php') ? '/Applications/XAMPP/xamppfiles/bin/php' : 'php';
+      @exec(escapeshellcmd($phpBin) . ' ' . escapeshellarg($cronScript) . ' > /dev/null 2>&1 &');
+    }
+
+    return 'Razorpay confirmed payment. Application marked paid and card generated.';
+  }
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $returnUrl = ayh_admin_redirect_url();
     $csrfToken = $_POST['csrf_token'] ?? '';
@@ -52,6 +162,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             set_flash('success', "आवेदन स्थिति सफलतापूर्वक अद्यतन की गई (Status updated to {$newStatus}).");
         } else {
             set_flash('error', 'अमान्य स्थिति मान (Invalid status update request).');
+        }
+      } elseif ($appId > 0 && $action === 'sync_payment') {
+        try {
+          set_flash('success', ayh_sync_razorpay_payment($pdo, $appId));
+        } catch (Throwable $error) {
+          error_log('Ayushman admin payment synchronization failed: ' . $error->getMessage());
+          set_flash('error', $error->getMessage());
         }
     } elseif ($appId > 0 && $action === 'delete_application') {
         try {
@@ -616,6 +733,19 @@ main.admin-main {
                     <i class="fas fa-edit text-primary"></i>
                   </button>
                 </div>
+                <?php if (($row['payment_status'] ?? '') === 'pending'): ?>
+                <form method="POST" action="" style="display: inline-block; margin-left: 4px;">
+                  <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                  <input type="hidden" name="action" value="sync_payment">
+                  <input type="hidden" name="app_id" value="<?php echo (int) $row['id']; ?>">
+                  <input type="hidden" name="return_search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>">
+                  <input type="hidden" name="return_status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+                  <input type="hidden" name="return_page" value="<?php echo $page; ?>">
+                  <button type="submit" class="btn btn-warning btn-xs" title="Razorpay से भुगतान की पुष्टि करें" aria-label="Razorpay से भुगतान की पुष्टि करें">
+                    <i class="fas fa-sync-alt"></i>
+                  </button>
+                </form>
+                <?php endif; ?>
                 <form method="POST" action="" class="ayh-delete-form" onsubmit="return confirm('क्या आप यह आवेदन और इससे जुड़े अपलोड हमेशा के लिए हटाना चाहते हैं? इससे payment refund नहीं होगा। This cannot be undone; refunds are handled separately.');">
                   <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
                   <input type="hidden" name="action" value="delete_application">
