@@ -32,6 +32,7 @@ $admin_nav_items = [
     ['page' => 'updates.php', 'icon' => 'fa-bullhorn', 'label' => 'Schemes & Updates', 'badge' => 0],
     ['page' => 'faqs.php', 'icon' => 'fa-question-circle', 'label' => 'Homepage FAQs', 'badge' => 0],
     ['page' => 'ayushman-helpdesk.php', 'icon' => 'fa-hand-holding-medical', 'label' => 'Ayushman Help Desk', 'badge' => $badge_ayushman],
+    ['page' => 'ayushman-counter-verify.php', 'icon' => 'fa-bolt', 'label' => 'Ayushman Counter Verify', 'badge' => 0],
     ['page' => 'ayushman-scanner.php', 'icon' => 'fa-qrcode', 'label' => 'Secure QR Scanner', 'badge' => 0],
     ['page' => 'doorstep.php', 'icon' => 'fa-user-shield', 'label' => 'Doorstep Leads', 'badge' => $badge_doorstep],
     ['page' => 'feedbacks.php', 'icon' => 'fa-comments', 'label' => 'Citizen Feedbacks', 'badge' => $badge_feedbacks],

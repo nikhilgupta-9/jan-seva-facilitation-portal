@@ -17,7 +17,7 @@ require_once dirname(__DIR__) . '/config/config.php';
 require_once dirname(__DIR__) . '/config/ayushman_crypto.php';
 require_once dirname(__DIR__) . '/includes/ayushman_payment_schema.php';
 if (!defined('AYUSHMAN_HELPDESK_FEE')) {
-    define('AYUSHMAN_HELPDESK_FEE', 350.00);
+    define('AYUSHMAN_HELPDESK_FEE', 1.00);
 }
 ayushman_ensure_payment_schema($pdo, true);
 
@@ -30,7 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-if (RAZORPAY_KEY_ID === '' || RAZORPAY_KEY_SECRET === '' || !function_exists('curl_init')) {
+$ayushmanQrMode = (AYUSHMAN_PAYMENT_MODE === 'qr');
+
+if (!$ayushmanQrMode && (RAZORPAY_KEY_ID === '' || RAZORPAY_KEY_SECRET === '' || !function_exists('curl_init'))) {
     http_response_code(503);
     echo json_encode([
         'success' => false,
@@ -135,21 +137,90 @@ try {
         exit;
     }
 
-    $pendingStmt = $pdo->prepare("SELECT application_no, razorpay_order_id, full_name, mobile, email
+    $pendingStmt = $pdo->prepare("SELECT application_no, razorpay_order_id, full_name, mobile, email, user_payment_reference
                                   FROM ayushman_applications
                                   WHERE mobile = ? AND payment_status = 'pending'
                                   ORDER BY id DESC LIMIT 1");
     $pendingStmt->execute([$mobile]);
     $pending = $pendingStmt->fetch(PDO::FETCH_ASSOC);
+    if ($pending && $ayushmanQrMode) {
+        echo json_encode([
+            'success' => true,
+            'application_no' => $pending['application_no'],
+            'message' => 'Your application is awaiting payment verification.',
+            'payment_mode' => 'qr',
+            'qr' => [
+                'upi_id' => AYUSHMAN_QR_UPI_ID,
+                'payee_name' => AYUSHMAN_QR_PAYEE_NAME,
+                'qr_image' => BASE_URL . AYUSHMAN_QR_IMAGE_PATH,
+                'amount' => AYUSHMAN_HELPDESK_FEE,
+                'reference_submitted' => !empty($pending['user_payment_reference']),
+                'last_reference' => $pending['user_payment_reference'] ?? '',
+            ],
+        ]);
+        exit;
+    }
     if ($pending && !empty($pending['razorpay_order_id'])) {
+        $currentOrderId = $pending['razorpay_order_id'];
+        $expectedAmountPaise = (int) round(AYUSHMAN_HELPDESK_FEE * 100);
+
+        // Razorpay orders are immutable: if the fee changed after this order
+        // was created (e.g. ₹350 -> ₹354), the old order would keep showing
+        // the stale amount forever. Fetch it, and if it no longer matches the
+        // current fee, replace it with a fresh order before resuming checkout.
+        $orderLookup = curl_init('https://api.razorpay.com/v1/orders/' . rawurlencode($currentOrderId));
+        curl_setopt_array($orderLookup, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_USERPWD => RAZORPAY_KEY_ID . ':' . RAZORPAY_KEY_SECRET,
+        ]);
+        $orderLookupResponse = curl_exec($orderLookup);
+        $orderLookupStatus = (int) curl_getinfo($orderLookup, CURLINFO_HTTP_CODE);
+        unset($orderLookup);
+        $existingOrder = ($orderLookupStatus === 200 && is_string($orderLookupResponse))
+            ? json_decode($orderLookupResponse, true)
+            : null;
+
+        if (is_array($existingOrder) && (int) ($existingOrder['amount'] ?? 0) !== $expectedAmountPaise) {
+            $freshOrderRequest = curl_init('https://api.razorpay.com/v1/orders');
+            curl_setopt_array($freshOrderRequest, [
+                CURLOPT_POST => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_TIMEOUT => 15,
+                CURLOPT_USERPWD => RAZORPAY_KEY_ID . ':' . RAZORPAY_KEY_SECRET,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                CURLOPT_POSTFIELDS => json_encode([
+                    'amount' => $expectedAmountPaise,
+                    'currency' => 'INR',
+                    'receipt' => $pending['application_no'],
+                    'notes' => ['application_no' => $pending['application_no']],
+                ]),
+            ]);
+            $freshOrderResponse = curl_exec($freshOrderRequest);
+            $freshOrderStatus = (int) curl_getinfo($freshOrderRequest, CURLINFO_HTTP_CODE);
+            unset($freshOrderRequest);
+            $freshOrder = ($freshOrderStatus >= 200 && $freshOrderStatus < 300 && is_string($freshOrderResponse))
+                ? json_decode($freshOrderResponse, true)
+                : null;
+
+            if (!empty($freshOrder['id'])) {
+                $pdo->prepare("UPDATE ayushman_applications SET razorpay_order_id = ? WHERE mobile = ? AND payment_status = 'pending'")
+                    ->execute([$freshOrder['id'], $mobile]);
+                $currentOrderId = $freshOrder['id'];
+            }
+        }
+
         echo json_encode([
             'success' => true,
             'application_no' => $pending['application_no'],
             'message' => 'Your application is awaiting payment. Continue to checkout.',
+            'payment_mode' => 'razorpay',
             'checkout' => [
                 'key' => RAZORPAY_KEY_ID,
-                'order_id' => $pending['razorpay_order_id'],
-                'amount' => (int) (AYUSHMAN_HELPDESK_FEE * 100),
+                'order_id' => $currentOrderId,
+                'amount' => $expectedAmountPaise,
                 'currency' => 'INR',
                 'name' => $pending['full_name'],
                 'mobile' => $pending['mobile'],
@@ -234,38 +305,44 @@ if (!empty($errors)) {
     exit;
 }
 
-// 6. Create the Razorpay order before storing the pending application.
+// 6. Create the Razorpay order (gateway mode) or skip straight to QR (manual-verification mode)
+//    before storing the pending application.
 try {
     $appNo  = ayushman_generate_application_no();
-    $gatewayRequest = curl_init('https://api.razorpay.com/v1/orders');
-    curl_setopt_array($gatewayRequest, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT => 15,
-        CURLOPT_USERPWD => RAZORPAY_KEY_ID . ':' . RAZORPAY_KEY_SECRET,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode([
-            'amount' => (int) (AYUSHMAN_HELPDESK_FEE * 100),
-            'currency' => 'INR',
-            'receipt' => $appNo,
-            'notes' => ['application_no' => $appNo],
-        ]),
-    ]);
-    $gatewayResponse = curl_exec($gatewayRequest);
-    $gatewayStatus = (int) curl_getinfo($gatewayRequest, CURLINFO_HTTP_CODE);
-    $gatewayError = curl_error($gatewayRequest);
-    unset($gatewayRequest);
+    $gatewayOrderId = null;
 
-    $gatewayOrder = is_string($gatewayResponse) ? json_decode($gatewayResponse, true) : null;
-    if ($gatewayResponse === false || $gatewayStatus < 200 || $gatewayStatus >= 300 || empty($gatewayOrder['id'])) {
-        error_log('Ayushman Razorpay order creation failed: ' . ($gatewayError ?: 'HTTP ' . $gatewayStatus));
-        http_response_code(502);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Payment could not be started. Please try again or contact support.'
+    if (!$ayushmanQrMode) {
+        $gatewayRequest = curl_init('https://api.razorpay.com/v1/orders');
+        curl_setopt_array($gatewayRequest, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_USERPWD => RAZORPAY_KEY_ID . ':' . RAZORPAY_KEY_SECRET,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS => json_encode([
+                'amount' => (int) (AYUSHMAN_HELPDESK_FEE * 100),
+                'currency' => 'INR',
+                'receipt' => $appNo,
+                'notes' => ['application_no' => $appNo],
+            ]),
         ]);
-        exit;
+        $gatewayResponse = curl_exec($gatewayRequest);
+        $gatewayStatus = (int) curl_getinfo($gatewayRequest, CURLINFO_HTTP_CODE);
+        $gatewayError = curl_error($gatewayRequest);
+        unset($gatewayRequest);
+
+        $gatewayOrder = is_string($gatewayResponse) ? json_decode($gatewayResponse, true) : null;
+        if ($gatewayResponse === false || $gatewayStatus < 200 || $gatewayStatus >= 300 || empty($gatewayOrder['id'])) {
+            error_log('Ayushman Razorpay order creation failed: ' . ($gatewayError ?: 'HTTP ' . $gatewayStatus));
+            http_response_code(502);
+            echo json_encode([
+                'success' => false,
+                'message' => 'Payment could not be started. Please try again or contact support.'
+            ]);
+            exit;
+        }
+        $gatewayOrderId = $gatewayOrder['id'];
     }
 
     $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
@@ -308,7 +385,7 @@ try {
             $address, $state, $district, $pincode, $aadhaarLast4, $abhaNumber, $rationCardNo,
             $bocwRegNo, $pmjayLetterNo, $uploadedFiles['photo_url'], $uploadedFiles['abha_card_url'],
             $uploadedFiles['ayushman_card_url'], $uploadedFiles['ration_card_url'], $uploadedFiles['bocw_card_url'],
-            $uploadedFiles['pmjay_letter_url'], $gatewayOrder['id'], $ipAddress
+            $uploadedFiles['pmjay_letter_url'], $gatewayOrderId, $ipAddress
         ]);
     } else {
         $stmt = $pdo->prepare("INSERT INTO `ayushman_applications` 
@@ -324,17 +401,37 @@ try {
             $address, $state, $district, $pincode, $aadhaarLast4, $abhaNumber, $rationCardNo,
             $bocwRegNo, $pmjayLetterNo, $uploadedFiles['photo_url'], $uploadedFiles['abha_card_url'],
             $uploadedFiles['ayushman_card_url'], $uploadedFiles['ration_card_url'], $uploadedFiles['bocw_card_url'],
-            $uploadedFiles['pmjay_letter_url'], $gatewayOrder['id'], $ipAddress
+            $uploadedFiles['pmjay_letter_url'], $gatewayOrderId, $ipAddress
         ]);
+    }
+
+    $feeLabel = '₹' . number_format(AYUSHMAN_HELPDESK_FEE, 0);
+
+    if ($ayushmanQrMode) {
+        echo json_encode([
+            'success'        => true,
+            'application_no' => $appNo,
+            'message'        => "Application saved. Scan the QR and submit your payment reference to complete the {$feeLabel} payment.",
+            'payment_mode'   => 'qr',
+            'qr'             => [
+                'upi_id' => AYUSHMAN_QR_UPI_ID,
+                'payee_name' => AYUSHMAN_QR_PAYEE_NAME,
+                'qr_image' => BASE_URL . AYUSHMAN_QR_IMAGE_PATH,
+                'amount' => AYUSHMAN_HELPDESK_FEE,
+                'reference_submitted' => false,
+            ],
+        ]);
+        exit;
     }
 
     echo json_encode([
         'success'        => true,
         'application_no' => $appNo,
-        'message'        => 'Application saved. Complete the ₹350 payment to generate your Digital Health Smart ID card.',
+        'message'        => "Application saved. Complete the {$feeLabel} payment to generate your Digital Health Smart ID card.",
+        'payment_mode'   => 'razorpay',
         'checkout'       => [
             'key' => RAZORPAY_KEY_ID,
-            'order_id' => $gatewayOrder['id'],
+            'order_id' => $gatewayOrderId,
             'amount' => (int) (AYUSHMAN_HELPDESK_FEE * 100),
             'currency' => 'INR',
             'name' => $fullName,

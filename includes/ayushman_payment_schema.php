@@ -71,6 +71,8 @@ function ayushman_ensure_payment_schema(PDO $pdo, bool $jsonResponse = false): v
                     'payment_status' => '`payment_status` VARCHAR(20) NULL DEFAULT NULL',
                     'payment_id' => '`payment_id` VARCHAR(100) NULL',
                     'razorpay_order_id' => '`razorpay_order_id` VARCHAR(100) NULL',
+                    'user_payment_reference' => '`user_payment_reference` VARCHAR(100) NULL',
+                    'user_reference_submitted_at' => '`user_reference_submitted_at` DATETIME NULL',
                 ];
                 foreach ($requiredColumns as $columnName => $definition) {
                     if (!isset($columns[$columnName])) {

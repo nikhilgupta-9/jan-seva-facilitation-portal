@@ -105,7 +105,7 @@ if ($isPaymentPending) {
     <main class="container" style="max-width: 760px; padding: 70px 15px; text-align: center;">
       <div class="alert alert-warning" style="padding: 28px; border-radius: 14px;">
         <h2><i class="fas fa-lock"></i> Payment required</h2>
-        <p>Your application is saved, but your Digital Health Smart ID has not been generated. Complete the ₹350 payment through the Ayushman Help Desk to generate your card.</p>
+        <p>Your application is saved, but your Digital Health Smart ID has not been generated. Complete the ₹<?= number_format((float) AYUSHMAN_HELPDESK_FEE, 0) ?> payment through the Ayushman Help Desk to generate your card.</p>
         <p><strong>Application number:</strong> <?= htmlspecialchars($record['application_no'], ENT_QUOTES, 'UTF-8') ?></p>
         <a class="btn btn-primary" href="<?= htmlspecialchars(BASE_URL . '/ayushman-helpdesk.php', ENT_QUOTES, 'UTF-8') ?>">Return to Ayushman Help Desk</a>
       </div>
@@ -125,7 +125,7 @@ if ($isPaymentPending) {
    Unified Digital Health ID - Screen & Cyber Showcase Styles
    ========================================================= */
 .smart-card-wrapper {
-    background: #06152d;
+    background: #f8fafc;
     padding: 30px 15px 50px;
     font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     min-height: calc(100vh - 200px);
@@ -721,15 +721,15 @@ if ($isPaymentPending) {
 .smart-card-wrapper {
     padding: 24px 16px 36px;
     background:
-        radial-gradient(ellipse at 50% 0, rgba(14, 165, 233, 0.1), transparent 48%),
-        #06152d;
+        radial-gradient(ellipse at 50% 0, rgba(14, 165, 233, 0.06), transparent 48%),
+        #f8fafc;
 }
 .smart-card-wrapper > .container {
     max-width: 1180px;
 }
 .card-page-status {
-    padding: 16px !important;
-    margin-bottom: 16px !important;
+    padding: 12px 16px !important;
+    margin-bottom: 14px !important;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
 }
 .card-page-status .row {
@@ -741,20 +741,51 @@ if ($isPaymentPending) {
     padding-left: 8px;
 }
 .card-page-status h4 {
-    font-size: 1.15rem;
-    line-height: 1.35;
+    font-size: 0.94rem;
+    line-height: 1.3;
 }
 .card-page-status p {
-    line-height: 1.65;
+    font-size: 0.78rem;
+    line-height: 1.45;
     overflow-wrap: anywhere;
 }
 .card-page-actions {
     align-content: center;
+    flex-wrap: nowrap !important;
 }
 .card-page-actions .btn {
-    min-height: 42px;
-    padding: 9px 13px;
-    border-radius: 9px;
+    min-height: 32px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-weight: 700;
+    font-size: 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    letter-spacing: 0.1px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    white-space: nowrap;
+    flex: 1 1 auto;
+}
+.card-page-actions .btn:hover {
+    transform: translateY(-1px);
+}
+.card-page-actions .btn-card-print {
+    background: #0b3c5d;
+    border-color: #0b3c5d;
+    color: #ffffff;
+}
+.card-page-actions .btn-card-front {
+    background: #059669;
+    border-color: #059669;
+    color: #ffffff;
+}
+.card-page-actions .btn-card-back {
+    background: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff;
 }
 .card-page-layout {
     display: grid;
@@ -1221,34 +1252,31 @@ if ($isPaymentPending) {
         padding: 14px 8px 24px;
     }
     .card-page-status {
-        padding: 13px !important;
+        padding: 10px 13px !important;
         margin-bottom: 14px !important;
         border-radius: 12px !important;
     }
     .card-page-status h4 {
-        font-size: 1rem;
-        margin-bottom: 6px !important;
+        font-size: 0.86rem;
+        margin-bottom: 4px !important;
     }
     .card-page-status p {
-        font-size: 0.82rem !important;
-        line-height: 1.55;
+        font-size: 0.72rem !important;
+        line-height: 1.4;
     }
     .card-page-actions {
-        display: grid !important;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px !important;
-        margin-top: 12px !important;
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        gap: 5px !important;
+        margin-top: 10px !important;
     }
     .card-page-actions .btn {
-        width: 100%;
-        min-height: 42px;
+        width: auto;
+        min-height: 30px;
         margin: 0;
-        padding: 8px 6px;
-        font-size: 0.78rem;
-        white-space: normal;
-    }
-    .card-page-actions .btn:first-child {
-        grid-column: 1 / -1;
+        padding: 5px 6px;
+        font-size: 0.62rem;
+        white-space: nowrap;
     }
     .card-page-layout {
         gap: 12px;
@@ -1349,35 +1377,35 @@ if ($isPaymentPending) {
 
     <?php else: ?>
       <!-- SUCCESS ALERT BANNER -->
-      <div class="alert alert-success no-print card-page-status" style="background: rgba(16, 185, 129, 0.12); border: 1.5px solid #10b981; color: #ecfdf5; border-radius: 12px; padding: 18px; margin-bottom: 25px;">
+      <div class="alert alert-success no-print card-page-status" style="background: #ecfdf5; border: 1.5px solid #10b981; color: #065f46; border-radius: 12px; padding: 18px; margin-bottom: 25px;">
         <div class="row align-items-center">
           <div class="col-md-8 col-sm-12">
-            <h4 style="margin: 0 0 6px; font-weight: 800; color: #34d399;">
+            <h4 style="margin: 0 0 6px; font-weight: 800; color: #047857;">
               <?php if ($isExistingCard): ?>
                 <i class="fas fa-id-card text-success"></i> इस मोबाइल नंबर पर पहले से यूनिफ़ाइड डिजिटल हेल्थ आईडी कार्ड मौजूद है!
               <?php else: ?>
                 <i class="fas fa-check-circle text-success"></i> यूनिफ़ाइड डिजिटल हेल्थ आईडी सफलतापूर्वक जनरेट हुआ!
               <?php endif; ?>
             </h4>
-            <p style="margin: 0; font-size: 0.88rem; color: #e2e8f0;">
+            <p style="margin: 0; font-size: 0.88rem; color: #065f46;">
               <?php if ($isExistingCard): ?>
                 प्रति मोबाइल नंबर एक प्राधिकृत कार्ड जारी किया जाता है, इसलिए आपका मौजूदा कार्ड नीचे दिखाया जा रहा है।
               <?php endif; ?>
-              आवेदन क्रमांक: <strong style="color: #67e8f9;"><?php echo htmlspecialchars($record['application_no']); ?></strong> |
-              स्मार्ट कार्ड आईडी: <strong style="color: #6ee7b7;"><?php echo htmlspecialchars($record['card_id']); ?></strong> |
+              आवेदन क्रमांक: <strong style="color: #0369a1;"><?php echo htmlspecialchars($record['application_no']); ?></strong> |
+              स्मार्ट कार्ड आईडी: <strong style="color: #059669;"><?php echo htmlspecialchars($record['card_id']); ?></strong> |
               <?php if (!empty($record['email'])): ?>
                 पुष्टि लिंक आपकी ईमेल <code><?php echo htmlspecialchars($record['email']); ?></code> पर भी भेज दी गई है।
               <?php endif; ?>
             </p>
           </div>
           <div class="col-md-4 col-sm-12 text-md-end text-start mt-3 mt-md-0 d-flex flex-wrap gap-2 justify-content-md-end justify-content-start card-page-actions">
-            <button type="button" onclick="window.print();" class="btn btn-primary" style="background: #0284c7; border-color: #0284c7; font-weight: 700; box-shadow: 0 0 15px rgba(2, 132, 199, 0.4);">
-              <i class="fas fa-print"></i> कार्ड प्रिंट करें (A4 CR80)
+            <button type="button" onclick="window.print();" class="btn btn-card-print">
+              <i class="fas fa-print"></i> प्रिंट करें
             </button>
-            <button type="button" id="btn-download-front" class="btn btn-success" style="background: #059669; border-color: #059669; font-weight: 700;">
+            <button type="button" id="btn-download-front" class="btn btn-card-front">
               <i class="fas fa-download"></i> Front PNG
             </button>
-            <button type="button" id="btn-download-back" class="btn btn-info" style="background: #0284c7; border-color: #0284c7; font-weight: 700;">
+            <button type="button" id="btn-download-back" class="btn btn-card-back">
               <i class="fas fa-download"></i> Back PNG
             </button>
           </div>
@@ -1716,24 +1744,24 @@ if ($isPaymentPending) {
             </table>
 
             <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed #e2e8f0;">
-              <button type="button" class="btn btn-default btn-block" onclick="copyVerificationLink()">
+              <button type="button" class="btn btn-default btn-block" style="min-height: 44px; border-radius: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 7px;" onclick="copyVerificationLink()">
                 <i class="fas fa-share-alt"></i> सत्यापन लिंक कॉपी करें (Copy Verification URL)
               </button>
             </div>
           </div>
 
           <!-- Encryption & Admin Scanner Notice -->
-          <div class="card-page-security" style="background: #041933; border: 1.5px solid #00e5ff; border-radius: 14px; padding: 20px; box-shadow: 0 0 20px rgba(0, 229, 255, 0.15);">
-            <div style="display: flex; gap: 12px;">
-              <i class="fas fa-shield-alt fa-2x" style="color: #00e5ff; flex-shrink: 0;"></i>
+          <div class="card-page-security" style="background: #ffffff; border: 1px solid #00e5ff; border-left: 4px solid #0284c7; border-radius: 14px; padding: 22px; box-shadow: 0 4px 18px rgba(0, 229, 255, 0.15);">
+            <div style="display: flex; gap: 14px; align-items: flex-start;">
+              <i class="fas fa-shield-alt fa-2x" style="color: #0284c7; flex-shrink: 0; margin-top: 2px;"></i>
               <div>
-                <h5 style="margin: 0 0 6px; font-weight: 800; color: #00e5ff;">सुरक्षित एन्क्रिप्टेड क्यूआर एवं 30-मिनट सत्र सुरक्षा</h5>
-                <p style="margin: 0; font-size: 0.83rem; color: #bae6fd; line-height: 1.5;">
+                <h5 style="margin: 0 0 8px; font-weight: 800; color: #0b3c5d;">सुरक्षित एन्क्रिप्टेड क्यूआर एवं 30-मिनट सत्र सुरक्षा</h5>
+                <p style="margin: 0; font-size: 0.86rem; color: #475569; line-height: 1.55;">
                   इस स्मार्ट कार्ड का क्यूआर कोड <strong>AES-256-CBC</strong> एन्क्रिप्टेड एवं URL-encoded है। किसी भी सामान्य मोबाइल/QR स्कैनर से स्कैन करने पर विवरण पेज सीधे खुलता है और <strong>30 मिनट के सुरक्षित सत्र (Session)</strong> के बाद स्वतः समाप्त हो जाता है।
                 </p>
                 <?php if ($isAdmin): ?>
-                  <div style="margin-top: 12px;">
-                    <a href="<?php echo BASE_URL; ?>/admin/ayushman-scan-detail.php?id=<?php echo urlencode($record['card_id']); ?>" class="btn btn-warning btn-sm" style="font-weight: 700; color: #1e293b; background: #f59e0b;">
+                  <div style="margin-top: 14px;">
+                    <a href="<?php echo BASE_URL; ?>/admin/ayushman-scan-detail.php?id=<?php echo urlencode($record['card_id']); ?>" class="btn btn-warning btn-sm" style="font-weight: 700; color: #1e293b; background: #f59e0b; border-radius: 8px; padding: 8px 14px;">
                       <i class="fas fa-qrcode"></i> एडमिन स्कैनर से टेस्ट करें (Test in Admin Scanner)
                     </a>
                   </div>

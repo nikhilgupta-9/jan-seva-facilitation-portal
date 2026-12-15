@@ -18,13 +18,20 @@
     margin-bottom: 12px;
     font-size: 0.85rem;
 }
-.ayush-hero-banner .breadcrumb a {
-    color: #fde047;
+.ayush-hero-banner .breadcrumb-item a {
+    color: rgba(255, 255, 255, 0.85);
     text-decoration: none;
     font-weight: 600;
 }
-.ayush-hero-banner .breadcrumb .active {
-    color: #e2e8f0;
+.ayush-hero-banner .breadcrumb-item a:hover {
+    color: #ffffff;
+    text-decoration: underline;
+}
+.ayush-hero-banner .breadcrumb-item.active {
+    color: rgba(255, 255, 255, 0.6);
+}
+.ayush-hero-banner .breadcrumb-item + .breadcrumb-item::before {
+    color: rgba(255, 255, 255, 0.45);
 }
 .ayush-hero-badges {
     display: flex;

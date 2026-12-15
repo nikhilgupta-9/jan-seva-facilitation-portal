@@ -36,10 +36,12 @@ include __DIR__ . '/includes/header.php';
     </div>
     <div class="row align-items-center">
       <div class="col-md-8 col-sm-12">
-        <ol class="breadcrumb">
-          <li><a href="<?php echo BASE_URL; ?>/index.php"><i class="fas fa-home"></i> <span data-hi="होम" data-en="Home">Home</span></a></li>
-          <li class="active"><span data-hi="आयुष्मान हेल्प डेस्क" data-en="Ayushman Help Desk">Ayushman Help Desk</span></li>
-        </ol>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb detail-breadcrumb mb-3">
+            <li class="breadcrumb-item"><a href="<?php echo BASE_URL; ?>/index.php"><span data-hi="होम" data-en="Home">Home</span></a></li>
+            <li class="breadcrumb-item active" aria-current="page"><span data-hi="आयुष्मान हेल्प डेस्क" data-en="Ayushman Help Desk">Ayushman Help Desk</span></li>
+          </ol>
+        </nav>
         <div class="ayush-hero-badges">
           <span class="badge-gov-saffron" style="background: #0073cb; color: #ffffff;">
             <i class="fas fa-heartbeat"></i> <span data-hi="रीजूवेनेट डिजिटल हेल्थ (Rejuvenate Digital Health)" data-en="Rejuvenate Digital Health">Rejuvenate Digital Health</span>
@@ -87,9 +89,9 @@ include __DIR__ . '/includes/header.php';
       <h5 style="margin: 10px 0 6px; font-weight: 700; color: #1e293b; font-size: 0.86rem;" data-hi="सरल ४-चरणीय प्रक्रिया" data-en="Simple 4-Step Process">Simple 4-Step Process</h5>
       <ol class="ayush-about-steps" style="margin: 0;">
         <li data-hi="अपना १२ अंकों का आधार नंबर एवं मोबाइल नंबर दर्ज करें।" data-en="Enter your 12-digit Aadhaar number and mobile number.">Enter your 12-digit Aadhaar number and mobile number.</li>
-        <li data-hi="अपना व्यक्तिगत विवरण, स्वास्थ्य आईडी एवं पता भरें।" data-en="Fill in your personal details, health IDs and address.">Fill in your personal details, health IDs and address.</li>
+        <li data-hi="अपना व्यक्तिगत विवरण, स्वास्थ्य आईडी एवं पता भरें।" data-en="Fill in your personal details, health IDs ansd address.">Fill in your personal details, health IDs and address.</li>
         <li data-hi="अपने उपलब्ध दस्तावेजों (आभा, आयुष्मान, राशन, BOCW) की स्पष्ट फोटो अपलोड करें।" data-en="Upload clear photos of your available documents (ABHA, Ayushman, Ration, BOCW).">Upload clear photos of your available documents (ABHA, Ayushman, Ration, BOCW).</li>
-        <li data-hi="सहमति स्वीकार करें, आवेदन जमा करें और ₹350 का भुगतान करें — भुगतान सफल होने पर आपका स्मार्ट आईडी कार्ड खुलेगा।" data-en="Accept consent, submit your application and pay ₹350 — your Smart ID card opens after successful payment.">Accept consent, submit your application and pay ₹350 — your Smart ID card opens after successful payment.</li>
+        <li data-hi="सहमति स्वीकार करें, आवेदन जमा करें और ₹354 का भुगतान करें — भुगतान सफल होने पर आपका स्मार्ट आईडी कार्ड खुलेगा।" data-en="Accept consent, submit your application and pay ₹354 — your Smart ID card opens after successful payment.">Accept consent, submit your application and pay ₹354 — your Smart ID card opens after successful payment.</li>
       </ol>
     </div>
   </div>
@@ -386,10 +388,15 @@ include __DIR__ . '/includes/header.php';
         <!-- Submit Button -->
         <div class="text-center" style="margin-top: 24px; margin-bottom: 20px;">
           <button type="submit" id="btn-submit-main" class="btn btn-gov-submit">
-            <i class="fas fa-lock me-2"></i> <span data-hi="आवेदन जमा करें एवं ₹350 भुगतान करें" data-en="Submit Application &amp; Pay ₹350">Submit Application &amp; Pay ₹350</span>
+            <i class="fas fa-lock me-2"></i> <span data-hi="आवेदन जमा करें एवं ₹354 भुगतान करें" data-en="Submit Application &amp; Pay ₹354">Submit Application &amp; Pay ₹354</span>
           </button>
           <div style="font-size: 0.82rem; color: #64748b; margin-top: 10px;">
-            <i class="fas fa-shield-alt" style="color: #10b981;"></i> Secure Razorpay checkout • Card generated only after verified payment
+            <i class="fas fa-shield-alt" style="color: #10b981;"></i>
+            <?php if (AYUSHMAN_PAYMENT_MODE === 'qr'): ?>
+              Secure UPI QR payment • Card generated only after admin-verified payment
+            <?php else: ?>
+              Secure Razorpay checkout • Card generated only after verified payment
+            <?php endif; ?>
           </div>
         </div>
 
@@ -415,7 +422,7 @@ include __DIR__ . '/includes/header.php';
                 <li data-hi="अपना १२ अंकों का आधार नंबर एवं मोबाइल नंबर दर्ज करें।" data-en="Enter your 12-digit Aadhaar number and mobile number.">Enter your 12-digit Aadhaar number and mobile number.</li>
                 <li data-hi="अपना व्यक्तिगत विवरण, स्वास्थ्य आईडी एवं पता भरें।" data-en="Fill in your personal details, health IDs and address.">Fill in your personal details, health IDs and address.</li>
                 <li data-hi="अपने उपलब्ध दस्तावेजों की स्पष्ट फोटो अपलोड करें (अधिकतम 10MB)।" data-en="Upload clear photos of your available documents (max 10MB).">Upload clear photos of your available documents (max 10MB).</li>
-                <li data-hi="सहमति स्वीकार करें, आवेदन जमा करें और ₹350 का भुगतान करें — भुगतान सफल होने पर कार्ड तैयार होगा।" data-en="Accept consent, submit the application and pay ₹350 — your card is generated after successful payment.">Accept consent, submit the application and pay ₹350 — your card is generated after successful payment.</li>
+                <li data-hi="सहमति स्वीकार करें, आवेदन जमा करें और ₹354 का भुगतान करें — भुगतान सफल होने पर कार्ड तैयार होगा।" data-en="Accept consent, submit the application and pay ₹354 — your card is generated after successful payment.">Accept consent, submit the application and pay ₹354 — your card is generated after successful payment.</li>
               </ol>
             </div>
           </div>
@@ -458,9 +465,23 @@ include __DIR__ . '/includes/header.php';
   </div>
 </div>
 
+<!-- Payment Popup Modal (shown after AJAX submission completes) -->
+<div class="modal fade" id="ayushPaymentModal" tabindex="-1" aria-labelledby="ayushPaymentModalLabel" aria-hidden="true" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="ayushPaymentModalLabel" data-hi="भुगतान पूर्ण करें" data-en="Complete Payment">Complete Payment</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="ayush-payment-modal-body"></div>
+    </div>
+  </div>
+</div>
+
 <!-- Global JS Variable for Base URL -->
 <script>
 window.BASE_URL = <?php echo json_encode(BASE_URL); ?>;
+window.AYUSHMAN_PAYMENT_MODE = <?php echo json_encode(AYUSHMAN_PAYMENT_MODE); ?>;
 </script>
 
 <!-- Dedicated Modular Client Script -->

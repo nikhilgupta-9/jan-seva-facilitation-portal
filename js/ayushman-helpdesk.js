@@ -291,6 +291,11 @@
         const statusText = document.getElementById('ayushman-submit-status');
         const elapsedText = document.getElementById('ayushman-submit-elapsed');
         const alertBox = document.getElementById('ayush-alert-container');
+        const paymentModalEl = document.getElementById('ayushPaymentModal');
+        const paymentModalBody = document.getElementById('ayush-payment-modal-body');
+        const paymentModal = (paymentModalEl && window.bootstrap)
+            ? new window.bootstrap.Modal(paymentModalEl)
+            : null;
         let pendingPayment = null;
 
         if (!form) return;
@@ -299,7 +304,11 @@
             e.preventDefault();
 
             if (pendingPayment) {
-                openPaymentCheckout(pendingPayment);
+                if (pendingPayment.mode === 'qr') {
+                    displayQrPayment(pendingPayment);
+                } else {
+                    openPaymentCheckout(pendingPayment);
+                }
                 return;
             }
 
@@ -398,37 +407,46 @@
                         return;
                     }
 
-                    if (!res.checkout || !res.application_no) {
+                    const isQrMode = (res.payment_mode === 'qr');
+
+                    if ((!isQrMode && !res.checkout) || (isQrMode && !res.qr) || !res.application_no) {
                         if (overlay) overlay.style.display = 'none';
                         if (submitBtn) {
                             submitBtn.disabled = false;
-                            submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Submit Application &amp; Pay ₹350';
+                            submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Submit Application &amp; Pay ₹354';
                         }
                         displayFormErrors(['Payment details could not be loaded. Please try again.']);
                         return;
                     }
 
-                    pendingPayment = {
-                        applicationNo: res.application_no,
-                        checkout: res.checkout,
-                    };
+                    pendingPayment = isQrMode
+                        ? { mode: 'qr', applicationNo: res.application_no, mobile: mobile, qr: res.qr }
+                        : { mode: 'razorpay', applicationNo: res.application_no, checkout: res.checkout };
+
                     if (progressBar) progressBar.style.width = '100%';
                     if (statusText) {
-                        statusText.innerText = isHi ? 'अब ₹350 भुगतान पूरा करें...' : 'Continue to secure ₹350 payment...';
+                        statusText.innerText = isHi ? 'अब भुगतान पूरा करें...' : 'Continue to secure payment...';
                     }
                     if (overlay) overlay.style.display = 'none';
                     if (submitBtn) {
                         submitBtn.disabled = false;
-                        submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Continue to ₹350 Payment';
+                        submitBtn.innerHTML = isQrMode
+                            ? '<i class="fas fa-qrcode me-2"></i> Continue to QR Payment'
+                            : '<i class="fas fa-lock me-2"></i> Continue to ₹354 Payment';
                     }
-                    displayPaymentReady();
+
+                    if (isQrMode) {
+                        displayQrPayment(pendingPayment);
+                    } else {
+                        displayPaymentReady();
+                    }
 
                 } else {
                     // Handle failure or validation errors smoothly without reload
                     if (overlay) overlay.style.display = 'none';
                     if (submitBtn) {
                         submitBtn.disabled = false;
-                        submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Submit Application &amp; Pay ₹350';
+                        submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Submit Application &amp; Pay ₹354';
                     }
 
                     const errorList = (res && res.errors) ? res.errors : [(res && res.message ? res.message : 'सबमिशन विफल रहा। कृपया नेटवर्क जांचें और पुनः प्रयास करें।')];
@@ -441,7 +459,7 @@
                 if (overlay) overlay.style.display = 'none';
                 if (submitBtn) {
                     submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Submit Application &amp; Pay ₹350';
+                    submitBtn.innerHTML = '<i class="fas fa-lock me-2"></i> Submit Application &amp; Pay ₹354';
                 }
                 displayFormErrors(['नेटवर्क त्रुटि: सर्वर से संपर्क नहीं हो सका। कृपया अपना इंटरनेट कनेक्शन जांचें। (Network connection failed)']);
             };
@@ -503,7 +521,7 @@
                 modal: {
                     ondismiss: function () {
                         if (!verificationStarted) {
-                            displayFormErrors(['Payment was not completed. Click “Continue to ₹350 Payment” to retry.']);
+                            displayFormErrors(['Payment was not completed. Click “Continue to ₹354 Payment” to retry.']);
                         }
                     },
                 },
@@ -513,7 +531,7 @@
             try {
                 const checkout = new window.Razorpay(options);
                 checkout.on('payment.failed', function () {
-                    displayFormErrors(['Payment failed. Please retry the ₹350 payment.']);
+                    displayFormErrors(['Payment failed. Please retry the ₹354 payment.']);
                 });
                 checkout.open();
             } catch (error) {
@@ -521,21 +539,186 @@
             }
         }
 
+        function displayQrPayment(payment) {
+            const target = paymentModalBody || alertBox;
+            if (!target) return;
+            const isHi = (document.documentElement.getAttribute('lang') === 'hi');
+            const qr = payment.qr;
+
+            if (qr.reference_submitted) {
+                target.innerHTML = '<div class="alert alert-success ayush-alert-errors" role="status">'
+                    + '<div><i class="fas fa-check-circle me-1"></i>' + (isHi
+                        ? ' आपका भुगतान संदर्भ (<strong>' + escapeHtml(qr.last_reference || '') + '</strong>) प्राप्त हो गया है। हमारी टीम इसे सत्यापित कर रही है, कृपया प्रतीक्षा करें।'
+                        : ' Your payment reference (<strong>' + escapeHtml(qr.last_reference || '') + '</strong>) has been received. Our team is verifying it, please wait.')
+                    + '</div>'
+                    + '</div>'
+                    + '<button type="button" class="btn btn-gov-primary w-100 mt-2" id="ayush-qr-ref-done">'
+                    + (isHi ? 'ठीक है, बंद करें' : 'OK, Close') + '</button>'
+                    + '<button type="button" class="btn btn-link btn-sm w-100" id="ayush-qr-ref-edit">'
+                    + (isHi ? 'गलती से गलत नंबर डाल दिया? यहां सुधारें' : 'Entered the wrong number? Fix it here')
+                    + '</button>';
+                if (paymentModal) {
+                    paymentModal.show();
+                } else {
+                    target.style.display = 'block';
+                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+
+                const doneBtn = document.getElementById('ayush-qr-ref-done');
+                if (doneBtn) {
+                    doneBtn.addEventListener('click', function () {
+                        if (paymentModal) paymentModal.hide();
+                    });
+                }
+
+                const editBtn = document.getElementById('ayush-qr-ref-edit');
+                if (editBtn) {
+                    editBtn.addEventListener('click', function () {
+                        pendingPayment.qr.reference_submitted = false;
+                        displayQrPayment(pendingPayment);
+                    });
+                }
+                return;
+            }
+
+            const amountLabel = '₹' + qr.amount;
+            target.innerHTML = ''
+                + '<div class="alert alert-info ayush-alert-errors ayush-qr-payment-box" role="status">'
+                + '  <h5 style="margin:0 0 10px; font-weight:800;"><i class="fas fa-qrcode me-2"></i>'
+                + (isHi ? ('स्कैन करें और ' + amountLabel + ' का भुगतान करें') : ('Scan &amp; Pay ' + amountLabel))
+                + '</h5>'
+                + '  <div style="text-align:center; margin-bottom:10px;">'
+                + '    <img src="' + escapeHtml(qr.qr_image) + '" alt="UPI QR Code" style="max-width:220px; width:100%; border:1px solid #cbd5e1; border-radius:8px;">'
+                + '    <div style="font-size:0.85rem; color:#334155; margin-top:6px;">' + escapeHtml(qr.payee_name) + '</div>'
+                + '    <div style="font-size:0.85rem; color:#334155;">UPI ID: <strong id="ayush-qr-upi-id">' + escapeHtml(qr.upi_id) + '</strong>'
+                + ' <button type="button" class="btn btn-link btn-sm" id="ayush-qr-copy-upi" style="padding:0 0 0 6px;" title="' + (isHi ? 'कॉपी करें' : 'Copy') + '"><i class="fas fa-copy"></i></button>'
+                + '</div>'
+                + '  </div>'
+                + '  <div class="alert alert-warning" style="font-size:0.82rem; padding:8px 10px; margin-bottom:12px;">'
+                + (isHi
+                    ? ('भुगतान करते समय UPI ऐप के "Remarks / Note" फ़ील्ड में अपना आवेदन नंबर <strong>' + escapeHtml(payment.applicationNo) + '</strong> ज़रूर लिखें — इससे सत्यापन जल्दी होगा।')
+                    : ('While paying, add your application number <strong>' + escapeHtml(payment.applicationNo) + '</strong> in the UPI app\'s "Remarks / Note" field — this speeds up verification.'))
+                + '  </div>'
+                + '  <label class="form-label-gov" for="ayush-qr-ref-input" style="font-weight:700;">'
+                + (isHi ? 'भुगतान के बाद UPI रेफरेंस / UTR नंबर दर्ज करें' : 'After paying, enter the UPI transaction / UTR reference number')
+                + '  </label>'
+                + '  <div class="input-group">'
+                + '    <input type="text" id="ayush-qr-ref-input" class="form-control form-control-gov" maxlength="100" placeholder="e.g. 123456789012" value="' + escapeHtml(qr.last_reference || '') + '">'
+                + '    <button type="button" class="btn btn-gov-outline" id="ayush-qr-ref-submit">'
+                + (isHi ? 'सबमिट करें' : 'Submit') + '</button>'
+                + '  </div>'
+                + '  <small class="text-muted" style="display:block; margin-top:6px;">'
+                + (isHi
+                    ? 'भुगतान सत्यापित होने के बाद आपका कार्ड तैयार किया जाएगा।'
+                    : 'Your card will be generated once the payment is verified.')
+                + '  </small>'
+                + '</div>';
+            if (paymentModal) {
+                paymentModal.show();
+            } else {
+                target.style.display = 'block';
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
+            const copyBtn = document.getElementById('ayush-qr-copy-upi');
+            if (copyBtn) {
+                copyBtn.addEventListener('click', function () {
+                    const text = qr.upi_id;
+                    const done = function () {
+                        copyBtn.innerHTML = '<i class="fas fa-check"></i>';
+                        setTimeout(function () { copyBtn.innerHTML = '<i class="fas fa-copy"></i>'; }, 1500);
+                    };
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text).then(done).catch(function () {});
+                    }
+                });
+            }
+
+            const refBtn = document.getElementById('ayush-qr-ref-submit');
+            const refInput = document.getElementById('ayush-qr-ref-input');
+            if (refBtn && refInput) {
+                refBtn.addEventListener('click', function () {
+                    const reference = refInput.value.trim();
+                    if (reference.length < 4) {
+                        displayFormErrors([isHi
+                            ? 'कृपया एक मान्य UPI रेफरेंस / UTR नंबर दर्ज करें (कम से कम 4 अंक)।'
+                            : 'Enter a valid UPI transaction / UTR reference number (at least 4 characters).']);
+                        return;
+                    }
+
+                    refBtn.disabled = true;
+                    refBtn.innerText = isHi ? 'सबमिट हो रहा है...' : 'Submitting...';
+
+                    const csrf = form.querySelector('input[name="csrf_token"]').value;
+                    const body = new URLSearchParams({
+                        application_no: payment.applicationNo,
+                        mobile: payment.mobile,
+                        payment_reference: reference,
+                        csrf_token: csrf,
+                    });
+                    const submitUrl = new URL(
+                        'submit_ayushman_payment_reference.php',
+                        form.getAttribute('action') || window.location.href
+                    ).toString();
+
+                    fetch(submitUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                        body: body.toString(),
+                    })
+                        .then(function (response) {
+                            return response.json().then(function (result) {
+                                if (!response.ok || !result.success) {
+                                    throw new Error(result.message || 'Could not save your payment reference.');
+                                }
+                                pendingPayment.qr.reference_submitted = true;
+                                pendingPayment.qr.last_reference = reference;
+                                displayQrPayment(pendingPayment);
+                            });
+                        })
+                        .catch(function (error) {
+                            refBtn.disabled = false;
+                            refBtn.innerText = isHi ? 'सबमिट करें' : 'Submit';
+                            displayFormErrors([error.message || 'Could not save your payment reference.']);
+                        });
+                });
+            }
+        }
+
         function displayPaymentReady() {
-            if (!alertBox) return;
+            const target = paymentModalBody || alertBox;
+            if (!target) return;
 
             const isHi = (document.documentElement.getAttribute('lang') === 'hi');
-            alertBox.innerHTML = '<div class="alert alert-info ayush-alert-errors" role="status">'
+            target.innerHTML = '<div class="alert alert-info ayush-alert-errors" role="status">'
                 + (isHi
-                    ? 'आपका आवेदन सुरक्षित हो गया है। Razorpay भुगतान खोलने के लिए नीचे दिए गए भुगतान बटन पर क्लिक करें।'
-                    : 'Your application is saved. Click the payment button below to open secure Razorpay checkout.')
-                + '</div>';
-            alertBox.style.display = 'block';
-            if (submitBtn) submitBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    ? 'आपका आवेदन सुरक्षित हो गया है। सुरक्षित भुगतान खोलने के लिए नीचे क्लिक करें।'
+                    : 'Your application is saved. Click below to open secure payment checkout.')
+                + '</div>'
+                + '<button type="button" class="btn btn-gov-primary w-100" id="ayush-open-checkout-btn">'
+                + (isHi ? 'सुरक्षित भुगतान खोलें' : 'Open Secure Payment') + '</button>';
+
+            const openBtn = document.getElementById('ayush-open-checkout-btn');
+            if (openBtn) {
+                openBtn.addEventListener('click', function () {
+                    if (paymentModal) paymentModal.hide();
+                    openPaymentCheckout(pendingPayment);
+                });
+            }
+
+            if (paymentModal) {
+                paymentModal.show();
+            } else {
+                target.style.display = 'block';
+                if (submitBtn) submitBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
         }
 
         function displayFormErrors(errors) {
-            if (!alertBox) {
+            const modalIsOpen = !!(paymentModalEl && paymentModalEl.classList.contains('show'));
+            const target = (modalIsOpen && paymentModalBody) ? paymentModalBody : alertBox;
+
+            if (!target) {
                 alert(errors.join('\n'));
                 return;
             }
@@ -548,9 +731,13 @@
             });
             html += '</ul></div>';
 
-            alertBox.innerHTML = html;
-            alertBox.style.display = 'block';
-            alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (modalIsOpen) {
+                target.insertAdjacentHTML('afterbegin', html);
+            } else {
+                target.innerHTML = html;
+                target.style.display = 'block';
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
         }
 
         function escapeHtml(str) {
