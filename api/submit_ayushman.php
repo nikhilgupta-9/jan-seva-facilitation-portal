@@ -19,6 +19,19 @@ require_once dirname(__DIR__) . '/includes/ayushman_payment_schema.php';
 if (!defined('AYUSHMAN_HELPDESK_FEE')) {
     define('AYUSHMAN_HELPDESK_FEE', 1.00);
 }
+// Fallbacks in case the deployed config/config.php (gitignored) predates these flags.
+if (!defined('AYUSHMAN_PAYMENT_MODE')) {
+    define('AYUSHMAN_PAYMENT_MODE', 'qr');
+}
+if (!defined('AYUSHMAN_QR_UPI_ID')) {
+    define('AYUSHMAN_QR_UPI_ID', 'swasthyamquality@icici');
+}
+if (!defined('AYUSHMAN_QR_PAYEE_NAME')) {
+    define('AYUSHMAN_QR_PAYEE_NAME', 'M/S.SWASTHYAM QUALITY SOLUTION PRIVATE LIMITED');
+}
+if (!defined('AYUSHMAN_QR_IMAGE_PATH')) {
+    define('AYUSHMAN_QR_IMAGE_PATH', '/images/payment/icici-upi-qr.jpg');
+}
 ayushman_ensure_payment_schema($pdo, true);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {

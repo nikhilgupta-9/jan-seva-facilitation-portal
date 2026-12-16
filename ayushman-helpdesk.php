@@ -9,9 +9,12 @@ require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/includes/ayushman_payment_schema.php';
 ayushman_ensure_payment_schema($pdo);
 
-// Fallback in case the deployed config/config.php (gitignored) predates this flag.
+// Fallbacks in case the deployed config/config.php (gitignored) predates these flags.
 if (!defined('AYUSHMAN_MOBILE_OTP_ENABLED')) {
     define('AYUSHMAN_MOBILE_OTP_ENABLED', false);
+}
+if (!defined('AYUSHMAN_PAYMENT_MODE')) {
+    define('AYUSHMAN_PAYMENT_MODE', 'qr');
 }
 
 // Generate CSRF token if missing
