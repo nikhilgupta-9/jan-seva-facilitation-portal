@@ -98,10 +98,12 @@ if ($rawAadhaar !== '' && !preg_match('/^[2-9][0-9]{11}$/', $rawAadhaar)) {
 if (!preg_match('/^[6-9][0-9]{9}$/', $mobile)) {
     $errors[] = "मोबाइल नंबर 10 अंकों का होना चाहिए और 6-9 से शुरू होना चाहिए (Valid 10-digit Indian Mobile required).";
 }
-$verifiedMobile = (string) ($_SESSION['ayushman_mobile_verified_phone'] ?? '');
-$verifiedUntil = (int) ($_SESSION['ayushman_mobile_verified_until'] ?? 0);
-if ($verifiedMobile === '' || !hash_equals($verifiedMobile, $mobile) || time() >= $verifiedUntil) {
-    $errors[] = "कृपया पहले OTP द्वारा अपना मोबाइल नंबर सत्यापित करें (Verify your mobile number with OTP first).";
+if (defined('AYUSHMAN_MOBILE_OTP_ENABLED') ? AYUSHMAN_MOBILE_OTP_ENABLED : false) {
+    $verifiedMobile = (string) ($_SESSION['ayushman_mobile_verified_phone'] ?? '');
+    $verifiedUntil = (int) ($_SESSION['ayushman_mobile_verified_until'] ?? 0);
+    if ($verifiedMobile === '' || !hash_equals($verifiedMobile, $mobile) || time() >= $verifiedUntil) {
+        $errors[] = "कृपया पहले OTP द्वारा अपना मोबाइल नंबर सत्यापित करें (Verify your mobile number with OTP first).";
+    }
 }
 if (!$consent) {
     $errors[] = "नियम, शर्तें एवं स्व-घोषणा सहमति स्वीकार करना अनिवार्य है (Terms & Consent must be accepted).";
