@@ -332,7 +332,7 @@
             if (!/^[6-9][0-9]{9}$/.test(mobile)) {
                 validationErrors.push('मोबाइल नंबर 10 अंकों का होना चाहिए और 6-9 से शुरू होना चाहिए (Valid 10-digit Mobile required).');
             }
-            if (window.ayushmanVerifiedPhone !== mobile) {
+            if (window.AYUSHMAN_MOBILE_OTP_ENABLED && window.ayushmanVerifiedPhone !== mobile) {
                 validationErrors.push('कृपया पहले OTP द्वारा अपना मोबाइल नंबर सत्यापित करें (Verify your mobile number with OTP first).');
             }
             if (!consent) {

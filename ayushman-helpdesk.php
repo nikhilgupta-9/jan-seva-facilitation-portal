@@ -220,9 +220,12 @@ include __DIR__ . '/includes/header.php';
                     <span class="input-group-text input-group-addon-gov">+91</span>
                     <input type="tel" name="mobile" id="mobile" class="form-control form-control-gov"
                            placeholder="9876543210" maxlength="10" required>
+                    <?php if (AYUSHMAN_MOBILE_OTP_ENABLED): ?>
                     <button type="button" class="btn btn-gov-outline" id="send-mobile-otp">Send OTP</button>
+                    <?php endif; ?>
                   </div>
                   <small class="text-muted" data-hi="10 अंकों का वैध मोबाइल नंबर दर्ज करें।" data-en="Enter a valid 10-digit mobile number.">Enter a valid 10-digit mobile number.</small>
+                  <?php if (AYUSHMAN_MOBILE_OTP_ENABLED): ?>
                   <div id="mobile-otp-panel" style="display:none; margin-top:10px;">
                     <div class="input-group">
                       <input type="text" id="mobile-otp" class="form-control form-control-gov" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit OTP">
@@ -230,6 +233,7 @@ include __DIR__ . '/includes/header.php';
                     </div>
                   </div>
                   <small id="mobile-verification-status" class="text-muted" aria-live="polite"></small>
+                  <?php endif; ?>
                 </div>
               </div>
             </div>
@@ -482,6 +486,7 @@ include __DIR__ . '/includes/header.php';
 <script>
 window.BASE_URL = <?php echo json_encode(BASE_URL); ?>;
 window.AYUSHMAN_PAYMENT_MODE = <?php echo json_encode(AYUSHMAN_PAYMENT_MODE); ?>;
+window.AYUSHMAN_MOBILE_OTP_ENABLED = <?php echo json_encode(AYUSHMAN_MOBILE_OTP_ENABLED); ?>;
 </script>
 
 <!-- Dedicated Modular Client Script -->
