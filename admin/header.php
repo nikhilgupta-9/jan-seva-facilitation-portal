@@ -446,6 +446,16 @@ $admin_nav_items = [
     height: auto;
   }
 
+  /* When a <form> wraps modal-header/modal-body/modal-footer directly
+     (needed so the Cancel/Submit buttons sit inside the same form as the
+     fields), it sits between .modal-content and those parts and breaks
+     Bootstrap's flex-column sizing — the footer can get pushed off-screen
+     on short viewports. `display: contents` removes the form from layout
+     while keeping it functional for submission. */
+  .modal-content > form {
+    display: contents;
+  }
+
   /* Buttons — rounder, slightly bolder, consistent hover lift */
   .btn {
     border-radius: 8px;
