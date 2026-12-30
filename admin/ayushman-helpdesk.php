@@ -168,6 +168,9 @@ include __DIR__ . '/header.php';
 ?>
 
 <style>
+/* Page-specific layout only — cards, stat tiles, tables, buttons and badges
+   all come from the shared admin design system in header.php so this page
+   stays visually uniform with the rest of the admin console. */
 main.admin-main {
     max-width: 100%;
     padding: 14px 18px;
@@ -184,32 +187,10 @@ main.admin-main {
     padding-right: 6px;
     padding-left: 6px;
 }
-.ayh-page .panel {
-    margin-bottom: 12px;
-}
-.ayh-page .stat-widget {
+.ayh-page .stat-card {
     min-height: 72px;
-    padding: 12px 14px;
+    padding: 14px 16px;
     gap: 12px;
-    margin-bottom: 12px;
-}
-.ayh-page .stat-icon {
-    width: 42px;
-    height: 42px;
-    font-size: 1.15rem;
-}
-.ayh-page .stat-val {
-    font-size: 1.3rem;
-}
-.ayh-page .stat-label {
-    font-size: 0.72rem;
-}
-.ayh-page .ayh-table th,
-.ayh-page .ayh-table td {
-    padding: 9px 10px;
-}
-.ayh-page .ayh-table thead th {
-    white-space: nowrap;
 }
 .ayh-page .ayh-pagination {
     display: flex;
@@ -220,40 +201,6 @@ main.admin-main {
     color: #64748b;
     font-size: 0.82rem;
 }
-.stat-widget {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 18px 20px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 20px;
-}
-.stat-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.5rem;
-    flex-shrink: 0;
-}
-.stat-val {
-    font-size: 1.6rem;
-    font-weight: 800;
-    color: #0f172a;
-    line-height: 1.2;
-}
-.stat-label {
-    font-size: 0.8rem;
-    color: #64748b;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-}
 .doc-thumb-badge {
     display: inline-flex;
     align-items: center;
@@ -262,18 +209,16 @@ main.admin-main {
     border: 1px solid #cbd5e1;
     color: #334155;
     padding: 3px 8px;
-    border-radius: 4px;
+    border-radius: 6px;
     font-size: 0.74rem;
     font-weight: 600;
     margin: 2px 2px 2px 0;
     text-decoration: none;
+    transition: background 0.15s ease;
 }
 .doc-thumb-badge:hover {
     background: #e2e8f0;
     color: #0f172a;
-}
-.table td {
-    vertical-align: middle !important;
 }
 .ayh-head-actions .btn + .btn {
     margin-left: 8px;
@@ -294,7 +239,7 @@ main.admin-main {
 .ayh-actions .btn-group {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: 0;
+    gap: 4px;
 }
 .ayh-actions .btn-xs {
     min-width: 30px;
@@ -323,13 +268,13 @@ main.admin-main {
   .ayh-head-row p { font-size: 0.78rem !important; }
   .ayh-head-actions { margin-top: 6px; }
   .ayh-head-actions .btn { padding: 8px 10px !important; font-size: 0.78rem; }
-  .ayh-page .stat-widget { min-height: 62px; padding: 9px; gap: 8px; }
-  .ayh-page .stat-icon { width: 34px; height: 34px; font-size: 0.95rem; }
-  .ayh-page .stat-val { font-size: 1.1rem; }
+  .ayh-page .stat-card { min-height: 62px; padding: 10px; gap: 8px; margin-bottom: 10px; }
+  .ayh-page .stat-icon { width: 36px; height: 36px; font-size: 1rem; }
+  .ayh-page .stat-value { font-size: 1.1rem; }
   .ayh-page .stat-label { font-size: 0.61rem; letter-spacing: 0; }
-  .ayh-page .panel-heading { padding: 10px 12px !important; }
-  .ayh-page .panel-heading h4 { font-size: 0.86rem !important; line-height: 1.4; }
-  .ayh-page .panel-body { padding: 10px !important; }
+  .ayh-page .adm-card-header { padding: 10px 12px !important; }
+  .ayh-page .adm-card-header h4 { font-size: 0.86rem !important; line-height: 1.4; }
+  .ayh-page .adm-card-body { padding: 10px !important; }
   .ayh-filter-form { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 8px !important; }
   .ayh-filter-form > div:first-child { grid-column: 1 / -1; min-width: 0 !important; }
   .ayh-filter-form select.form-control { width: 100%; }
@@ -371,7 +316,8 @@ main.admin-main {
     font-weight: 700;
   }
   .ayh-page .ayh-table td img { width: 34px !important; height: 34px !important; }
-  .ayh-page .ayh-table .badge { font-size: 0.65rem !important; padding: 3px 6px !important; }
+  .ayh-page .ayh-table .badge,
+  .ayh-page .ayh-table .adm-badge { font-size: 0.65rem !important; padding: 3px 8px !important; }
   .ayh-page .ayh-table .doc-thumb-badge { font-size: 0.66rem; padding: 3px 6px; margin: 2px 2px 2px 0; }
   .ayh-page .ayh-table [style*="max-width: 180px"] { max-width: none; }
   .ayh-page .ayh-table td[data-label="Actions"] { display: block; }
@@ -386,8 +332,8 @@ main.admin-main {
 }
 
 @media (max-width: 400px) {
-  .ayh-page .stat-widget { align-items: flex-start; }
-  .ayh-page .stat-icon { width: 30px; height: 30px; }
+  .ayh-page .stat-card { align-items: flex-start; }
+  .ayh-page .stat-icon { width: 32px; height: 32px; }
   .ayh-page .stat-label { max-width: 95px; line-height: 1.2; }
   .ayh-page .ayh-table tbody tr td { grid-template-columns: 72px minmax(0, 1fr); gap: 6px; }
 }
@@ -417,45 +363,45 @@ main.admin-main {
 <!-- Stat Widgets Row -->
 <div class="row">
   <div class="col-md-3 col-6">
-    <div class="stat-widget">
+    <div class="stat-card">
       <div class="stat-icon" style="background: #eff6ff; color: #2563eb;">
         <i class="fas fa-file-invoice"></i>
       </div>
       <div>
-        <div class="stat-val"><?php echo number_format($statTotal); ?></div>
+        <div class="stat-value"><?php echo number_format($statTotal); ?></div>
         <div class="stat-label">Total Applications</div>
       </div>
     </div>
   </div>
   <div class="col-md-3 col-6">
-    <div class="stat-widget">
+    <div class="stat-card">
       <div class="stat-icon" style="background: #fef3c7; color: #d97706;">
         <i class="fas fa-clock"></i>
       </div>
       <div>
-        <div class="stat-val"><?php echo number_format($statSubmitted); ?></div>
+        <div class="stat-value"><?php echo number_format($statSubmitted); ?></div>
         <div class="stat-label">Pending Submissions</div>
       </div>
     </div>
   </div>
   <div class="col-md-3 col-6">
-    <div class="stat-widget">
+    <div class="stat-card">
       <div class="stat-icon" style="background: #ecfdf5; color: #059669;">
         <i class="fas fa-user-check"></i>
       </div>
       <div>
-        <div class="stat-val"><?php echo number_format($statVerified); ?></div>
+        <div class="stat-value"><?php echo number_format($statVerified); ?></div>
         <div class="stat-label">Verified</div>
       </div>
     </div>
   </div>
   <div class="col-md-3 col-6">
-    <div class="stat-widget">
+    <div class="stat-card">
       <div class="stat-icon" style="background: #f0fdf4; color: #16a34a;">
         <i class="fas fa-id-card"></i>
       </div>
       <div>
-        <div class="stat-val"><?php echo number_format($statApproved); ?></div>
+        <div class="stat-value"><?php echo number_format($statApproved); ?></div>
         <div class="stat-label">Approved</div>
       </div>
     </div>
@@ -463,8 +409,8 @@ main.admin-main {
 </div>
 
 <!-- Search & Filter Card -->
-<div class="panel panel-default" style="border-radius: 10px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
-  <div class="panel-body" style="padding: 12px;">
+<div class="adm-card">
+  <div class="adm-card-body" style="padding: 14px;">
     <form method="GET" action="" class="ayh-filter-form" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
       <div style="flex: 1; min-width: 240px;">
         <div class="input-group" style="width: 100%;">
@@ -482,7 +428,7 @@ main.admin-main {
           <option value="payment_pending" <?php echo ($statusFilter === 'payment_pending') ? 'selected' : ''; ?>>Payment pending</option>
         </select>
       </div>
-      <button type="submit" class="btn btn-primary" style="font-weight: 700;">
+      <button type="submit" class="btn btn-primary">
         <i class="fas fa-filter"></i> <span class="ayh-filter-btn-text">Filter</span>
       </button>
       <?php if ($search !== '' || $statusFilter !== ''): ?>
@@ -495,16 +441,16 @@ main.admin-main {
 </div>
 
 <!-- Applications Table -->
-<div class="panel panel-default" style="border-radius: 10px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); overflow: hidden;">
-  <div class="panel-heading" style="background: #ffffff; border-bottom: 2px solid #e2e8f0; padding: 14px 20px;">
-    <h4 style="margin: 0; font-weight: 700; color: #1e293b; font-size: 1.05rem;">
-      <i class="fas fa-list" style="color: var(--adm-blue-dark, #0284c7);"></i> All Applications (Total <?php echo number_format($totalRecords); ?> records, page <?php echo $page; ?>/<?php echo $totalPages; ?>)
+<div class="adm-card">
+  <div class="adm-card-header">
+    <h4>
+      <i class="fas fa-list"></i> All Applications <span style="font-weight: 600; color: #64748b; font-size: 0.85rem;">(Total <?php echo number_format($totalRecords); ?> records, page <?php echo $page; ?>/<?php echo $totalPages; ?>)</span>
     </h4>
   </div>
 
-  <div class="table-responsive">
-    <table class="table table-hover ayh-table" style="margin-bottom: 0;">
-      <thead style="background: #f8fafc; font-size: 0.82rem; text-transform: uppercase; color: #475569;">
+  <div class="table-responsive" style="border: 0; border-radius: 0;">
+    <table class="table table-hover adm-table ayh-table" style="margin-bottom: 0;">
+      <thead>
         <tr>
           <th style="width: 50px;">#</th>
           <th>Application No. / ID</th>
@@ -558,14 +504,14 @@ main.admin-main {
               </td>
               <td data-label="Aadhaar">
                 <?php if (!empty($row['aadhaar_last4'])): ?>
-                  <span class="badge" style="background: #0284c7; font-size: 0.75rem; padding: 4px 8px;">
+                  <span class="adm-badge" style="background: #0284c7;">
                     <i class="fas fa-id-card"></i> On File
                   </span>
                   <div style="font-family: monospace; font-size: 0.75rem; color: #334155; margin-top: 2px;">
                     XXXX-XXXX-<?php echo htmlspecialchars($row['aadhaar_last4']); ?>
                   </div>
                 <?php else: ?>
-                  <span class="badge" style="background: #ef4444; font-size: 0.75rem;">Not Provided</span>
+                  <span class="adm-badge" style="background: #ef4444;">Not Provided</span>
                 <?php endif; ?>
               </td>
               <td data-label="ABHA/Health">
@@ -626,12 +572,12 @@ main.admin-main {
                   ];
                   $currSt = $statusMap[$row['status']] ?? ['color' => '#64748b', 'label' => $row['status']];
                 ?>
-                <span class="badge" style="background: <?php echo $currSt['color']; ?>; text-transform: uppercase; font-size: 0.72rem;">
+                <span class="adm-badge" style="background: <?php echo $currSt['color']; ?>;">
                   <?php echo $currSt['label']; ?>
                 </span>
                 <?php if (!empty($row['payment_status'])): ?>
-                  <div style="margin-top: 4px;">
-                    <span class="badge" style="background: <?php echo ($row['payment_status'] === 'paid') ? '#059669' : '#d97706'; ?>; font-size: 0.66rem;">
+                  <div style="margin-top: 5px;">
+                    <span class="adm-badge" style="background: <?php echo ($row['payment_status'] === 'paid') ? '#059669' : '#d97706'; ?>; font-size: 0.64rem;">
                       Payment: <?php echo htmlspecialchars(ucfirst($row['payment_status'])); ?>
                     </span>
                   </div>

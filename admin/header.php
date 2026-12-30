@@ -312,9 +312,9 @@ $admin_nav_items = [
   /* ===== Cards & General Elements ===== */
   .adm-card {
     background: #ffffff;
-    border-radius: 10px;
+    border-radius: 12px;
     border: 1px solid var(--adm-border);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    box-shadow: 0 1px 2px rgba(15,23,42,0.04), 0 8px 20px rgba(15,23,42,0.03);
     margin-bottom: 24px;
     overflow: hidden;
   }
@@ -330,10 +330,12 @@ $admin_nav_items = [
   }
   .adm-card-header h4 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: 1.1rem;
     font-weight: 800;
-    color: var(--adm-blue-dark);
+    color: var(--adm-text);
+    letter-spacing: -0.2px;
   }
+  .adm-card-header h4 i { color: var(--adm-blue); margin-right: 4px; }
   .adm-card-body {
     padding: 20px;
   }
@@ -341,24 +343,24 @@ $admin_nav_items = [
   /* Stat Card Widget */
   .stat-card {
     background: #ffffff;
-    border-radius: 10px;
+    border-radius: 12px;
     padding: 18px 20px;
     border: 1px solid var(--adm-border);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    box-shadow: 0 1px 2px rgba(15,23,42,0.04), 0 8px 20px rgba(15,23,42,0.03);
     margin-bottom: 20px;
     display: flex;
     align-items: center;
     gap: 16px;
-    transition: transform 0.2s;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
   }
   .stat-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(0,0,0,0.06);
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(15,23,42,0.08);
   }
   .stat-icon {
     width: 52px;
     height: 52px;
-    border-radius: 10px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -366,44 +368,107 @@ $admin_nav_items = [
     flex-shrink: 0;
   }
   .stat-label {
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     color: #64748b;
     text-transform: uppercase;
     font-weight: 700;
     letter-spacing: 0.4px;
   }
   .stat-value {
-    font-size: 1.55rem;
+    font-size: 1.5rem;
     font-weight: 800;
     color: #0f172a;
     line-height: 1.2;
     margin: 2px 0;
   }
 
+  /* Shared clean table header — used by every admin listing table */
+  .adm-table thead th,
+  table.table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    border-bottom: 2px solid var(--adm-border) !important;
+    padding: 12px 14px;
+    white-space: nowrap;
+  }
+  .adm-table tbody td,
+  table.table tbody td {
+    padding: 12px 14px;
+    vertical-align: middle;
+  }
+  .adm-table tbody tr:hover,
+  table.table-hover tbody tr:hover {
+    background: #f8fafc;
+  }
+
   /* Responsive Tables */
   .table-responsive {
     border: 1px solid var(--adm-border);
-    border-radius: 8px;
+    border-radius: 10px;
     background: #ffffff;
   }
   .table-responsive table {
     margin-bottom: 0;
   }
 
+  /* Pill-style status badges, shared across admin listing pages */
+  .adm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+
   /* Form Elements */
   .form-control {
-    border-radius: 6px;
+    border-radius: 8px;
     border-color: #cbd5e1;
     height: 42px;
     box-shadow: none;
     font-size: 0.92rem;
   }
   .form-control:focus {
-    border-color: var(--adm-saffron);
-    box-shadow: 0 0 0 3px rgba(243, 112, 33, 0.15);
+    border-color: var(--adm-blue);
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
   }
   textarea.form-control {
     height: auto;
+  }
+
+  /* Buttons — rounder, slightly bolder, consistent hover lift */
+  .btn {
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  .btn-xs {
+    border-radius: 7px;
+  }
+  .btn-primary {
+    background: var(--adm-blue-dark);
+    border-color: var(--adm-blue-dark);
+  }
+  .btn-primary:hover {
+    background: #026ba3;
+    border-color: #026ba3;
+  }
+  .btn-success {
+    background: #16a34a;
+    border-color: #16a34a;
+  }
+  .btn-success:hover {
+    background: #128a3e;
+    border-color: #128a3e;
   }
 
   /* ===== Legacy Bootstrap 3 class shim (content pages still use these) ===== */
