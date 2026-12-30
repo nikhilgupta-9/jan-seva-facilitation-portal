@@ -623,44 +623,42 @@ main.admin-main {
                   <!-- Manual Payment Verify Modal -->
                   <div class="modal fade" id="manualPayModal<?php echo $row['id']; ?>" tabindex="-1" role="dialog" style="text-align: left;">
                     <div class="modal-dialog modal-dialog-centered" role="document">
-                      <div class="modal-content" style="border-radius: 10px; overflow: hidden;">
-                        <form method="POST" action="">
-                          <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
-                          <input type="hidden" name="action" value="manual_mark_paid">
-                          <input type="hidden" name="app_id" value="<?php echo (int) $row['id']; ?>">
-                          <input type="hidden" name="return_search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>">
-                          <input type="hidden" name="return_status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
-                          <input type="hidden" name="return_page" value="<?php echo $page; ?>">
+                      <form method="POST" action="" class="modal-content" style="border-radius: 10px; overflow: hidden;">
+                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                        <input type="hidden" name="action" value="manual_mark_paid">
+                        <input type="hidden" name="app_id" value="<?php echo (int) $row['id']; ?>">
+                        <input type="hidden" name="return_search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>">
+                        <input type="hidden" name="return_status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+                        <input type="hidden" name="return_page" value="<?php echo $page; ?>">
 
-                          <div class="modal-header" style="background: #059669; color: white;">
-                            <h4 class="modal-title" style="font-weight: 700; font-size: 1rem;">
-                              Manually Mark Payment PAID - <?php echo htmlspecialchars($row['application_no']); ?>
-                            </h4>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
+                        <div class="modal-header" style="background: #059669; color: white;">
+                          <h4 class="modal-title" style="font-weight: 700; font-size: 1rem;">
+                            Manually Mark Payment PAID - <?php echo htmlspecialchars($row['application_no']); ?>
+                          </h4>
+                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
+                        </div>
+                        <div class="modal-body" style="padding: 22px;">
+                          <div class="alert alert-warning" style="font-size: 0.82rem; padding: 10px 12px;">
+                            Not verified via gateway. Confirm the payment reference in your bank/UPI app first.
                           </div>
-                          <div class="modal-body" style="padding: 22px;">
-                            <div class="alert alert-warning" style="font-size: 0.82rem; padding: 10px 12px;">
-                              Not verified via gateway. Confirm the payment reference in your bank/UPI app first.
-                            </div>
-                            <div class="form-group">
-                              <label>Citizen Name:</label>
-                              <input type="text" class="form-control" value="<?php echo htmlspecialchars($row['full_name']); ?>" disabled>
-                            </div>
-                            <div class="form-group">
-                              <label>Payment Reference <span style="color:#dc2626;">*</span>:</label>
-                              <input type="text" name="manual_payment_reference" class="form-control" required maxlength="100"
-                                     value="<?php echo htmlspecialchars($row['user_payment_reference'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
-                                     placeholder="Cash receipt no., UPI ref, etc.">
-                            </div>
+                          <div class="form-group">
+                            <label>Citizen Name:</label>
+                            <input type="text" class="form-control" value="<?php echo htmlspecialchars($row['full_name']); ?>" disabled>
                           </div>
-                          <div class="modal-footer" style="background: #f8fafc;">
-                            <button type="button" class="btn btn-default" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-success" style="font-weight: 700;">
-                              <i class="fas fa-check"></i> Mark PAID
-                            </button>
+                          <div class="form-group">
+                            <label>Payment Reference <span style="color:#dc2626;">*</span>:</label>
+                            <input type="text" name="manual_payment_reference" class="form-control" required maxlength="100"
+                                   value="<?php echo htmlspecialchars($row['user_payment_reference'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                   placeholder="Cash receipt no., UPI ref, etc.">
                           </div>
-                        </form>
-                      </div>
+                        </div>
+                        <div class="modal-footer" style="background: #f8fafc;">
+                          <button type="button" class="btn btn-default" data-bs-dismiss="modal">Cancel</button>
+                          <button type="submit" class="btn btn-success" style="font-weight: 700;">
+                            <i class="fas fa-check"></i> Mark PAID
+                          </button>
+                        </div>
+                      </form>
                     </div>
                   </div>
                   <?php endif; ?>
@@ -680,48 +678,46 @@ main.admin-main {
                 <!-- Status Update Modal -->
                 <div class="modal fade" id="statusModal<?php echo $row['id']; ?>" tabindex="-1" role="dialog" style="text-align: left;">
                   <div class="modal-dialog modal-dialog-centered" role="document">
-                    <div class="modal-content" style="border-radius: 10px; overflow: hidden;">
-                      <form method="POST" action="">
-                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token']); ?>">
-                        <input type="hidden" name="action" value="update_status">
-                        <input type="hidden" name="app_id" value="<?php echo $row['id']; ?>">
-                        <input type="hidden" name="return_search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>">
-                        <input type="hidden" name="return_status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
-                        <input type="hidden" name="return_page" value="<?php echo $page; ?>">
+                    <form method="POST" action="" class="modal-content" style="border-radius: 10px; overflow: hidden;">
+                      <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token']); ?>">
+                      <input type="hidden" name="action" value="update_status">
+                      <input type="hidden" name="app_id" value="<?php echo $row['id']; ?>">
+                      <input type="hidden" name="return_search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>">
+                      <input type="hidden" name="return_status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+                      <input type="hidden" name="return_page" value="<?php echo $page; ?>">
 
-                        <div class="modal-header" style="background: var(--adm-blue-dark, #0284c7); color: white;">
-                          <h4 class="modal-title" style="font-weight: 700; font-size: 1rem;">
-                            Change Application Status - <?php echo htmlspecialchars($row['application_no']); ?>
-                          </h4>
-                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
+                      <div class="modal-header" style="background: var(--adm-blue-dark, #0284c7); color: white;">
+                        <h4 class="modal-title" style="font-weight: 700; font-size: 1rem;">
+                          Change Application Status - <?php echo htmlspecialchars($row['application_no']); ?>
+                        </h4>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
+                      </div>
+                      <div class="modal-body" style="padding: 22px;">
+                        <div class="form-group">
+                          <label>Citizen Name:</label>
+                          <input type="text" class="form-control" value="<?php echo htmlspecialchars($row['full_name']); ?>" disabled>
                         </div>
-                        <div class="modal-body" style="padding: 22px;">
-                          <div class="form-group">
-                            <label>Citizen Name:</label>
-                            <input type="text" class="form-control" value="<?php echo htmlspecialchars($row['full_name']); ?>" disabled>
-                          </div>
-                          <div class="form-group">
-                            <label>New Status:</label>
-                            <select name="status" class="form-control" style="font-weight: 700;">
-                              <option value="submitted" <?php echo ($row['status'] === 'submitted') ? 'selected' : ''; ?>>Submitted (pending review)</option>
-                              <option value="verified" <?php echo ($row['status'] === 'verified') ? 'selected' : ''; ?>>Verified (documents & Aadhaar verified)</option>
-                              <option value="approved" <?php echo ($row['status'] === 'approved') ? 'selected' : ''; ?>>Approved (smart card issued & approved)</option>
-                              <option value="rejected" <?php echo ($row['status'] === 'rejected') ? 'selected' : ''; ?>>Rejected</option>
-                            </select>
-                          </div>
-                          <div class="form-group">
-                            <label>Admin Notes:</label>
-                            <textarea name="admin_notes" rows="3" class="form-control" placeholder="Note for the citizen or internal verification note..."><?php echo htmlspecialchars($row['admin_notes'] ?? ''); ?></textarea>
-                          </div>
+                        <div class="form-group">
+                          <label>New Status:</label>
+                          <select name="status" class="form-control" style="font-weight: 700;">
+                            <option value="submitted" <?php echo ($row['status'] === 'submitted') ? 'selected' : ''; ?>>Submitted (pending review)</option>
+                            <option value="verified" <?php echo ($row['status'] === 'verified') ? 'selected' : ''; ?>>Verified (documents & Aadhaar verified)</option>
+                            <option value="approved" <?php echo ($row['status'] === 'approved') ? 'selected' : ''; ?>>Approved (smart card issued & approved)</option>
+                            <option value="rejected" <?php echo ($row['status'] === 'rejected') ? 'selected' : ''; ?>>Rejected</option>
+                          </select>
                         </div>
-                        <div class="modal-footer" style="background: #f8fafc;">
-                          <button type="button" class="btn btn-default" data-bs-dismiss="modal">Cancel</button>
-                          <button type="submit" class="btn btn-success" style="font-weight: 700;">
-                            <i class="fas fa-save"></i> Save Status
-                          </button>
+                        <div class="form-group">
+                          <label>Admin Notes:</label>
+                          <textarea name="admin_notes" rows="3" class="form-control" placeholder="Note for the citizen or internal verification note..."><?php echo htmlspecialchars($row['admin_notes'] ?? ''); ?></textarea>
                         </div>
-                      </form>
-                    </div>
+                      </div>
+                      <div class="modal-footer" style="background: #f8fafc;">
+                        <button type="button" class="btn btn-default" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-success" style="font-weight: 700;">
+                          <i class="fas fa-save"></i> Save Status
+                        </button>
+                      </div>
+                    </form>
                   </div>
                 </div>
 
