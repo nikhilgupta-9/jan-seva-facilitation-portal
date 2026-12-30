@@ -655,19 +655,54 @@ main.admin-main {
                     <i class="fas fa-sync-alt"></i>
                   </button>
                 </form>
-                <form method="POST" action="" class="ayh-manual-paid-form" style="display: inline-block; margin-left: 4px;"
-                      onsubmit="var ref = prompt('भुगतान संदर्भ दर्ज करें (नकद रसीद नं., UPI रेफ, आदि) / Enter payment reference (cash receipt no., UPI ref, etc.):', <?php echo json_encode($row['user_payment_reference'] ?? ''); ?>); if (!ref || !ref.trim()) { return false; } if (!confirm('पुष्टि करें: आवेदन को मैन्युअल रूप से PAID चिह्नित करें? (गेटवे से सत्यापित नहीं, कृपया पहले अपने बैंक/UPI ऐप में यह रेफरेंस जांच लें)')) { return false; } this.querySelector('input[name=manual_payment_reference]').value = ref.trim(); return true;">
-                  <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
-                  <input type="hidden" name="action" value="manual_mark_paid">
-                  <input type="hidden" name="app_id" value="<?php echo (int) $row['id']; ?>">
-                  <input type="hidden" name="manual_payment_reference" value="">
-                  <input type="hidden" name="return_search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>">
-                  <input type="hidden" name="return_status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
-                  <input type="hidden" name="return_page" value="<?php echo $page; ?>">
-                  <button type="submit" class="btn btn-success btn-xs" title="भुगतान मैन्युअल रूप से PAID चिह्नित करें" aria-label="भुगतान मैन्युअल रूप से PAID चिह्नित करें">
-                    <i class="fas fa-rupee-sign"></i>
-                  </button>
-                </form>
+                <button type="button" class="btn btn-success btn-xs" title="भुगतान मैन्युअल रूप से PAID चिह्नित करें" aria-label="भुगतान मैन्युअल रूप से PAID चिह्नित करें" data-bs-toggle="modal" data-bs-target="#manualPayModal<?php echo $row['id']; ?>" style="margin-left: 4px;">
+                  <i class="fas fa-rupee-sign"></i>
+                </button>
+
+                <!-- Manual Payment Verify Modal -->
+                <div class="modal fade" id="manualPayModal<?php echo $row['id']; ?>" tabindex="-1" role="dialog" style="text-align: left;">
+                  <div class="modal-dialog modal-dialog-centered" role="document">
+                    <div class="modal-content" style="border-radius: 10px; overflow: hidden;">
+                      <form method="POST" action="">
+                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+                        <input type="hidden" name="action" value="manual_mark_paid">
+                        <input type="hidden" name="app_id" value="<?php echo (int) $row['id']; ?>">
+                        <input type="hidden" name="return_search" value="<?php echo htmlspecialchars($search, ENT_QUOTES, 'UTF-8'); ?>">
+                        <input type="hidden" name="return_status" value="<?php echo htmlspecialchars($statusFilter, ENT_QUOTES, 'UTF-8'); ?>">
+                        <input type="hidden" name="return_page" value="<?php echo $page; ?>">
+
+                        <div class="modal-header" style="background: #059669; color: white;">
+                          <h4 class="modal-title" style="font-weight: 700; font-size: 1rem;">
+                            भुगतान मैन्युअल रूप से PAID चिह्नित करें - <?php echo htmlspecialchars($row['application_no']); ?>
+                          </h4>
+                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="filter: invert(1) grayscale(100%) brightness(200%);"></button>
+                        </div>
+                        <div class="modal-body" style="padding: 22px;">
+                          <div class="alert alert-warning" style="font-size: 0.82rem; padding: 10px 12px;">
+                            गेटवे से सत्यापित नहीं। कृपया पहले अपने बैंक/UPI ऐप में यह रेफरेंस जांच लें।
+                            (Not verified via gateway. Confirm the payment reference in your bank/UPI app first.)
+                          </div>
+                          <div class="form-group">
+                            <label>नागरिक का नाम:</label>
+                            <input type="text" class="form-control" value="<?php echo htmlspecialchars($row['full_name']); ?>" disabled>
+                          </div>
+                          <div class="form-group">
+                            <label>भुगतान संदर्भ (Payment Reference) <span style="color:#dc2626;">*</span>:</label>
+                            <input type="text" name="manual_payment_reference" class="form-control" required maxlength="100"
+                                   value="<?php echo htmlspecialchars($row['user_payment_reference'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                   placeholder="नकद रसीद नं., UPI रेफ, आदि / cash receipt no., UPI ref, etc.">
+                          </div>
+                        </div>
+                        <div class="modal-footer" style="background: #f8fafc;">
+                          <button type="button" class="btn btn-default" data-bs-dismiss="modal">रद्द करें</button>
+                          <button type="submit" class="btn btn-success" style="font-weight: 700;">
+                            <i class="fas fa-check"></i> PAID चिह्नित करें
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                </div>
                 <?php endif; ?>
                 <form method="POST" action="" class="ayh-delete-form" onsubmit="return confirm('क्या आप यह आवेदन और इससे जुड़े अपलोड हमेशा के लिए हटाना चाहते हैं? इससे payment refund नहीं होगा। This cannot be undone; refunds are handled separately.');">
                   <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['admin_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
