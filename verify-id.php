@@ -1,15 +1,16 @@
 <?php
 // Public QR landing page.
 // Currently OTP verification is inactive, so scanning the URL-encoded encrypted
-// QR code directly starts a 30-minute session-based viewing window for all
-// Ayushman & Health ID details. After 30 minutes, the same session/URL stops
-// displaying the citizen's information.
+// QR code directly starts a 10-minute session-based viewing window for all
+// Ayushman & Health ID details. After 10 minutes, the same session/URL stops
+// displaying the citizen's information. The countdown is not shown on screen
+// (no visible running timer), it just silently expires in the background.
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/includes/ayushman_payment_schema.php';
 ayushman_ensure_payment_schema($pdo);
 $appBasePath = app_base_path();
 
-const AYUSHMAN_QR_VIEW_TTL = 1800; // 30 minutes in seconds
+const AYUSHMAN_QR_VIEW_TTL = 600; // 10 minutes in seconds
 
 $now = time();
 $isAdmin = !empty($_SESSION['admin_logged_in']) || !empty($_SESSION['admin_user']) || !empty($_SESSION['admin_id']);
@@ -269,29 +270,6 @@ header('Pragma: no-cache');
     font-size: 0.76rem;
     color: #bae6fd;
   }
-  .session-timer-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    background: rgba(16, 185, 129, 0.2);
-    border: 1px solid #34d399;
-    color: #ecfdf5;
-    padding: 6px 12px;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  .session-timer-pill.warning {
-    background: rgba(245, 158, 11, 0.25);
-    border-color: #fbbf24;
-    color: #fef3c7;
-  }
-  .session-timer-pill.danger {
-    background: rgba(239, 68, 68, 0.28);
-    border-color: #f87171;
-    color: #fee2e2;
-  }
   .verify-body {
     padding: 22px;
   }
@@ -454,19 +432,6 @@ header('Pragma: no-cache');
     justify-content: space-between;
     align-items: center;
   }
-  .btn-primary-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    background: #059669;
-    color: #ffffff;
-    text-decoration: none;
-    font-weight: 700;
-    font-size: 0.88rem;
-    padding: 11px 18px;
-    border-radius: 9px;
-  }
   .btn-admin-link {
     display: inline-flex;
     align-items: center;
@@ -547,9 +512,6 @@ header('Pragma: no-cache');
             $uploadedDocuments,
             static fn($path) => is_string($path) && strpos(ltrim($path, '/'), 'uploads/ayushman/') === 0
         );
-        $initMins = (int) floor($remainingSeconds / 60);
-        $initSecs = (int) ($remainingSeconds % 60);
-        $initTimerText = sprintf('%02d:%02d', $initMins, $initSecs);
       ?>
       <div class="verify-header">
         <div class="verify-brand">
@@ -560,10 +522,6 @@ header('Pragma: no-cache');
             <h1>आयुष्मान डिजिटल हेल्थ सत्यापन (Verified Health ID)</h1>
             <p>Encrypted QR Verification &bull; Session-Protected Record</p>
           </div>
-        </div>
-        <div class="session-timer-pill" id="session-timer-pill" title="For privacy, this record remains visible for 30 minutes in this session.">
-          <i class="fas fa-clock"></i>
-          <span>Session: <strong id="session-countdown"><?php echo $initTimerText; ?></strong></span>
         </div>
       </div>
 
@@ -671,12 +629,9 @@ header('Pragma: no-cache');
         <div class="action-bar">
           <div class="muted-note">
             <i class="fas fa-shield-alt text-success"></i>
-            यह जानकारी इस ब्राउज़र सत्र में <strong>30 मिनट</strong> तक उपलब्ध है; समय समाप्त होने पर यह पेज स्वतः बंद हो जाएगा।
+            यह जानकारी इस ब्राउज़र सत्र में <strong>10 मिनट</strong> तक उपलब्ध है; समय समाप्त होने पर यह पेज स्वतः बंद हो जाएगा।
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <a class="btn-primary-link" href="<?php echo htmlspecialchars($appBasePath . '/ayushman-card.php?app_no=' . urlencode($record['application_no']), ENT_QUOTES, 'UTF-8'); ?>">
-              <i class="fas fa-id-card"></i> View / Download Card
-            </a>
             <?php if ($isAdmin && !empty($record['card_id'])): ?>
               <a class="btn-admin-link" href="<?php echo htmlspecialchars($appBasePath . '/admin/ayushman-scan-detail.php?id=' . urlencode($record['card_id']), ENT_QUOTES, 'UTF-8'); ?>">
                 <i class="fas fa-qrcode"></i> Open in Admin Scanner
@@ -686,40 +641,14 @@ header('Pragma: no-cache');
         </div>
       </div>
 
-      <script>
-      (() => {
-        let remaining = <?php echo (int) $remainingSeconds; ?>;
-        const countdownEl = document.getElementById('session-countdown');
-        const pillEl = document.getElementById('session-timer-pill');
-        const formatTime = (secs) => {
-          const m = Math.floor(secs / 60);
-          const s = secs % 60;
-          return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-        };
-        const timer = setInterval(() => {
-          remaining--;
-          if (remaining <= 0) {
-            clearInterval(timer);
-            window.location.reload();
-            return;
-          }
-          if (countdownEl) countdownEl.textContent = formatTime(remaining);
-          if (pillEl) {
-            pillEl.classList.toggle('warning', remaining <= 300 && remaining > 60);
-            pillEl.classList.toggle('danger', remaining <= 60);
-          }
-        }, 1000);
-      })();
-      </script>
-
     <?php elseif ($errorState === 'expired'): ?>
       <div class="status-icon expired"><i class="fas fa-clock"></i></div>
-      <h1 style="font-size:1.18rem; margin:0 0 10px; color:#991b1b;">30-Minute Session Expired</h1>
+      <h1 style="font-size:1.18rem; margin:0 0 10px; color:#991b1b;">Session Expired</h1>
       <p class="muted-note" style="font-size:0.9rem;">
-        सुरक्षा एवं गोपनीयता कारणों से इस कार्ड की जानकारी दिखाने की <strong>30 मिनट की सत्र अवधि (Session Window)</strong> समाप्त हो चुकी है। अब इस सत्र में यह विवरण दोबारा नहीं दिखाया जा सकता।
+        सुरक्षा एवं गोपनीयता कारणों से इस कार्ड की जानकारी दिखाने की <strong>10 मिनट की सत्र अवधि (Session Window)</strong> समाप्त हो चुकी है। अब इस सत्र में यह विवरण दोबारा नहीं दिखाया जा सकता।
       </p>
       <p class="muted-note" style="margin-top:10px;">
-        For citizen privacy, this Health ID record is only visible for 30 minutes per session and cannot be reopened on the same session.
+        For citizen privacy, this Health ID record is only visible for 10 minutes per session and cannot be reopened on the same session.
       </p>
       <?php if ($isAdmin && $cardId !== ''): ?>
         <div>
